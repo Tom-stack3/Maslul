@@ -100,6 +100,7 @@ import com.maslul.app.data.DEFAULT_MAX_WALK_MINUTES
 import com.maslul.app.data.GeoPoint
 import com.maslul.app.data.IsraelZone
 import com.maslul.app.data.Itinerary
+import com.maslul.app.data.LastWay
 import com.maslul.app.data.Freshness
 import com.maslul.app.data.Grace
 import com.maslul.app.data.Leg
@@ -203,6 +204,8 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     private var boardStart: OnBoardStart? = null
     /** Options found only by allowing a longer walk than usual, by id (see [WiderWalk]). */
     var widerWalk by mutableStateOf<Set<String>>(emptySet())
+    /** The last way there today, when it leaves soon (see [LastWay]). */
+    var lastWay by mutableStateOf<Itinerary?>(null)
         private set
     /** Whether there are earlier / later results to page to. */
     var canPage by mutableStateOf(false)
@@ -315,6 +318,22 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
 
     fun riskiest(itin: Itinerary) = Ranking.riskiest(itin, walkMps)
 
+    /** Into [lastWay]: when the last way there today leaves, leaving now or at a time (not with a lift or on board). */
+    private suspend fun findLastWay() {
+        if (timeMode == TimeMode.ARRIVE || ride != null || onBoardTripId != null) return
+        val req = request() ?: return
+        val asked = req.time ?: Instant.now()
+        // As long as the ways found take (none found: nothing to compare with, nor to say).
+        val usual = itineraries.filter { it.firstTransit != null }.minOfOrNull { it.durationSec } ?: return
+        lastWay = try {
+            LastWay.find(asked, usual) { t, arriveBy -> repo.plan(req.copy(time = t, arriveBy = arriveBy)).itineraries }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** The next ride if [t]'s connection is missed, if one is known. */
     fun nextIfMissed(t: Ranking.Transfer): Leg? = Combine.ridesAfter(t.next, after[t.next.rideKey].orEmpty(), 1).firstOrNull()
 
@@ -388,6 +407,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
             canPage = false
             boardStart = null
             widerWalk = emptySet()
+            lastWay = null
             val boardTrip = onBoardTripId
             fromPoint = if (boardTrip != null) boardFrom(boardTrip) else resolve(from)
             toPoint = resolve(to)
@@ -432,6 +452,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
                 raw = raw + extra.filter { it.id !in ids }
                 itineraries = ranked(raw)
             }
+            launch { findLastWay() }
             // Only rides far off: what's showing stays while a longer walk is looked into.
             if (errorKind == null && widerWalk.isEmpty()) widenWalk()
             refreshLive()
@@ -797,6 +818,10 @@ fun RoutesScreen(model: RoutesModel) {
                     item(key = "past") { PastNote(p.at, clock, onSearchNow = if (p.fromHere) model::searchFromHere else model::refreshNow,
                         onFromHere = model::searchFromHere.takeIf { !p.fromHere }) }
                 }
+                // Once it has left (the screen left open), there's nothing to say.
+                model.lastWay?.takeIf { !it.start.isBefore(clock) }?.let { w ->
+                    item(key = "last_way") { LastWayNote(w) { model.open(w) } }
+                }
                 if (model.widerWalk.isNotEmpty()) item(key = "wider") {
                     WiderWalkNote(data.settings.maxWalkMinutes)
                 }
@@ -1099,6 +1124,29 @@ private fun WiderWalkNote(maxWalkMinutes: Int) {
         Spacer(Modifier.width(10.dp))
         Text(S.widerWalkNote(maxWalkMinutes, WiderWalk.MINUTES), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
+}
+
+/** When the last way there today leaves, and its rides; tapping opens it. */
+@Composable
+private fun LastWayNote(last: Itinerary, onClick: () -> Unit) {
+    val time = Fmt.time(last.start)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer).clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp).testTag("last_way"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text(if (LastWay.beforeShabbat(last)) S.lastWayShabbat(time) else S.lastWayToday(time),
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer)
+            Text((last.transitLegs.map { rideName(it) } + S.arrive(Fmt.time(last.end))).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

@@ -570,4 +570,8 @@ internal object Hebrew : Strings() {
     override fun widerWalkNote(usual: Int, wider: Int) =
         "אין יציאה בקרוב במרחק הליכה של $usual דק׳, אז נכללים גם מסלולים עם הליכה של עד $wider דק׳."
     override fun maxWalkHint(wider: Int) = "עוד כמה דקות אם זה מקצר הרבה את הדרך. כשאין יציאה בקרוב, מוצגים גם מסלולים עם הליכה של עד $wider דק׳."
+
+    // ---- The last way there today ------------------------------------------------------------
+    override fun lastWayToday(time: String) = "הדרך האחרונה לשם היום יוצאת ב־$time"
+    override fun lastWayShabbat(time: String) = "הדרך האחרונה לשם לפני שבת יוצאת ב־$time"
 }

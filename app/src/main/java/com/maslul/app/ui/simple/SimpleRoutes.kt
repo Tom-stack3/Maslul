@@ -1,5 +1,6 @@
 package com.maslul.app.ui.simple
 
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.maslul.app.data.Combine
 import com.maslul.app.data.IsraelZone
 import com.maslul.app.data.Itinerary
+import com.maslul.app.data.LastWay
 import com.maslul.app.data.Leg
 import com.maslul.app.data.LiveCall
 import com.maslul.app.data.LiveStatus
@@ -207,8 +209,14 @@ fun SimpleRoutesScreen(model: SimpleRoutesModel) = SimpleFrame {
                     if (walkFirst) {
                         item { WalkCard(walk!!) { model.open(walk) } }
                     }
+                    // The last way there today, when it leaves soon, right under the best way: not to be stranded.
+                    val last = planner.lastWay?.takeIf { !it.start.isBefore(now) }
                     itemsIndexed(shown, key = { _, it -> it.id }) { i, itin ->
                         OptionCard(model.expected(itin), model.nextBuses(itin, now), best = i == 0, live = model.isLive(itin), now = now) { model.open(itin) }
+                        if (i == 0 && last != null) {
+                            Spacer(Modifier.height(14.dp))
+                            LastWayCard(last) { model.open(last) }
+                        }
                     }
                     if (walk != null && options.isNotEmpty() && walk.end > model.expected(options.first()).end) {
                         item { WalkCard(walk) { model.open(walk) } }
@@ -222,6 +230,27 @@ fun SimpleRoutesScreen(model: SimpleRoutesModel) = SimpleFrame {
                     item { Spacer(Modifier.navigationBarsPadding()) }
                 }
             }
+        }
+    }
+}
+
+/** "The last way there today leaves at 23:41", in big type; tapping it shows that way. */
+@Composable
+private fun LastWayCard(last: Itinerary, onClick: () -> Unit) {
+    val s = LocalSimpleStrings.current
+    val time = Fmt.time(last.start)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        modifier = Modifier.fillMaxWidth().testTag("simple_last_way"),
+    ) {
+        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Schedule, null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.width(14.dp))
+            Text(if (LastWay.beforeShabbat(last)) s.lastWayShabbat(time) else s.lastWayToday(time),
+                fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onTertiaryContainer)
         }
     }
 }

@@ -571,4 +571,8 @@ internal object Russian : Strings() {
     override fun widerWalkNote(usual: Int, wider: Int) =
         "В пределах $usual мин пешком в ближайшее время ничего не отправляется, поэтому показаны и маршруты, где идти до $wider мин."
     override fun maxWalkHint(wider: Int) = "На несколько минут больше, если так намного быстрее. Если рядом в ближайшее время ничего не отправляется, показываются и маршруты, где идти до $wider мин."
+
+    // ---- The last way there today ------------------------------------------------------------
+    override fun lastWayToday(time: String) = "Последний вариант сегодня — выезд в $time"
+    override fun lastWayShabbat(time: String) = "Последний вариант до шаббата — выезд в $time"
 }

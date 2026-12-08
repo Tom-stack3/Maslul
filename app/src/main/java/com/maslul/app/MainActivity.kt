@@ -94,6 +94,9 @@ import com.maslul.app.ui.simple.SimpleTripModel
 import com.maslul.app.ui.simple.SimpleTripScreen
 import com.maslul.app.data.languageOrDefault
 import com.maslul.app.ui.theme.MaslulTheme
+import com.maslul.app.data.Shortcuts
+import com.maslul.app.ui.nav.CurrentLocation
+import com.maslul.app.live.LauncherShortcuts
 import com.maslul.app.i18n.S
 
 class MainActivity : ComponentActivity() {
@@ -126,7 +129,7 @@ class MainActivity : ComponentActivity() {
         openFrom(intent)
     }
 
-    /** A trip alert tapped: the ways there now. "Other ways" on the live trip: those, from here. */
+    /** A trip alert or launcher shortcut tapped: the ways there now. "Other ways" on the live trip: those, from here. */
     private fun openFrom(intent: Intent?) {
         if (intent?.getBooleanExtra(LiveTripService.EXTRA_REROUTE, false) == true) {
             intent.removeExtra(LiveTripService.EXTRA_REROUTE)
@@ -138,14 +141,27 @@ class MainActivity : ComponentActivity() {
             nav.push(RouteDetailModel(nav, s.itinerary, from, to, openReroute = true))
             return
         }
+        intent?.getStringExtra(LauncherShortcuts.EXTRA_SHORTCUT)?.let { id ->
+            intent.removeExtra(LauncherShortcuts.EXTRA_SHORTCUT)
+            LauncherShortcuts.used(this, id)
+            // Removed since (a shortcut pinned to the home screen outlives it): just the app.
+            val t = Shortcuts.target(id, MaslulApp.instance.store.data.value) ?: return
+            openRoutes(t.from ?: CurrentLocation, t.to, t.title)
+            return
+        }
         val key = intent?.getStringExtra(TripWatcher.EXTRA_TRIP) ?: return
         intent.removeExtra(TripWatcher.EXTRA_TRIP)
         val trip = MaslulApp.instance.store.data.value.savedTrips.firstOrNull { it.key == key } ?: return
+        openRoutes(trip.from, trip.to, trip.label ?: trip.to.name)
+    }
+
+    /** The ways from [from] to [to] now: in Simple Maslul, from where you are, titled [title]. */
+    private fun openRoutes(from: Place, to: Place, title: String) {
         if (nav.tab == Tab.SIMPLE) {
-            nav.push(SimpleRoutesModel(nav, trip.to, trip.label ?: trip.to.name))
+            nav.push(SimpleRoutesModel(nav, to, title))
         } else {
             nav.selectTab(Tab.NAVIGATE)
-            nav.push(RoutesModel(nav, trip.from, trip.to))
+            nav.push(RoutesModel(nav, from, to))
         }
     }
 }

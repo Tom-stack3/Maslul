@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.maslul.app.data.Shortcuts
+import com.maslul.app.live.LauncherShortcuts
 import org.maplibre.android.MapLibre
 import java.security.MessageDigest
 
@@ -52,6 +54,10 @@ class MaslulApp : Application() {
         // A trip's alert set, changed or removed: its next check moves with it.
         MainScope().launch {
             store.data.map { d -> d.savedTrips.map { it.key to it.alert } }.distinctUntilChanged().collect { TripWatcher.scheduleAll(this@MaslulApp) }
+        }
+        // The launcher's shortcuts, named in the app's language.
+        MainScope().launch {
+            store.data.map { Shortcuts.of(it) }.distinctUntilChanged().collect { LauncherShortcuts.publish(this@MaslulApp, it) }
         }
     }
 

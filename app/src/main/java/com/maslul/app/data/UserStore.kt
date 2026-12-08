@@ -241,6 +241,10 @@ class UserStore(context: Context) {
 
     fun updateSettings(f: (Settings) -> Settings) = edit { it.copy(settings = f(it.settings)) }
 
+    /** Puts back everything as [d] had it (tests leave the user's data as they found it). */
+    @androidx.annotation.VisibleForTesting
+    fun restore(d: UserData) = edit { d }
+
     fun setSimpleButton(index: Int, b: SimpleButton) = edit { it.withSimpleButton(index, b) }
 
     /** Adds [s], or replaces the shuttle with its id. */

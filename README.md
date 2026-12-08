@@ -15,6 +15,7 @@ Get the latest APK from the [Releases](../../releases) page. A Play Store releas
 - Live bus locations on the map, updated automatically
 - Warns about tight transfers ("2 min to catch 143 after a 200 m walk") and says what happens if you miss it: the next bus and how much later you'd be
 - Line and stop screens, favorites, trip reminders
+- Long-press the app icon for Home, Work and your saved trips: the ways there now, in one tap
 - In English, Hebrew (right to left) or Russian: follows the phone, or pick one in Settings
 - Says when the last way there leaves, late at night and before Shabbat
 - When nothing leaves soon nearby (late at night, on Shabbat), also looks for rides up to a 50-minute walk away instead of only offering tomorrow's first bus

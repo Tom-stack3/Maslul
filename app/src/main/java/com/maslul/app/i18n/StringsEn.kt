@@ -548,4 +548,8 @@ internal object English : Strings() {
     override fun widerWalkNote(usual: Int, wider: Int) =
         "Nothing leaves soon within a $usual min walk, so routes with walks of up to $wider min are included."
     override fun maxWalkHint(wider: Int) = "A few minutes more if that gets you there much sooner. When nothing leaves soon, walks of up to $wider min are shown too."
+
+    // ---- The last way there today ------------------------------------------------------------
+    override fun lastWayToday(time: String) = "The last way there today leaves at $time"
+    override fun lastWayShabbat(time: String) = "The last way there before Shabbat leaves at $time"
 }

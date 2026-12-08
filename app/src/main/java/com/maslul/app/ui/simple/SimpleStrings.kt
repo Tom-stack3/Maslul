@@ -45,6 +45,8 @@ abstract class SimpleStrings {
     abstract fun comesIn(min: Long): String
     abstract fun comesAt(time: String): String
     abstract val hurry: String
+    abstract fun lastWayToday(time: String): String
+    abstract fun lastWayShabbat(time: String): String
     abstract val errLocation: String
     abstract val errNoRoutes: String
     abstract val errNetwork: String
@@ -141,6 +143,8 @@ private object English : SimpleStrings() {
     override fun comesIn(min: Long) = "in $min min"
     override fun comesAt(time: String) = "at $time"
     override val hurry = "Hurry!"
+    override fun lastWayToday(time: String) = "The last way there today leaves at $time"
+    override fun lastWayShabbat(time: String) = "The last way there before Shabbat leaves at $time"
     override val errLocation = "Can't tell where you are. Turn on location and try again."
     override val errNoRoutes = "No way to get there right now."
     override val errNetwork = "No internet connection. Try again."
@@ -251,6 +255,8 @@ private object Hebrew : SimpleStrings() {
     override fun comesIn(min: Long) = "בעוד $min דק׳"
     override fun comesAt(time: String) = "ב־$time"
     override val hurry = "מהרו!"
+    override fun lastWayToday(time: String) = "הדרך האחרונה לשם היום יוצאת ב־$time"
+    override fun lastWayShabbat(time: String) = "הדרך האחרונה לשם לפני שבת יוצאת ב־$time"
     override val errLocation = "לא מצליחים לדעת איפה אתם. הפעילו מיקום ונסו שוב."
     override val errNoRoutes = "אין דרך להגיע לשם כרגע."
     override val errNetwork = "אין חיבור לאינטרנט. נסו שוב."
@@ -358,6 +364,8 @@ private object Russian : SimpleStrings() {
     override fun comesIn(min: Long) = "через $min мин"
     override fun comesAt(time: String) = "в $time"
     override val hurry = "Спешите!"
+    override fun lastWayToday(time: String) = "Последний вариант сегодня — выезд в $time"
+    override fun lastWayShabbat(time: String) = "Последний вариант до шаббата — выезд в $time"
     override val errLocation = "Не удаётся определить, где вы. Включите геолокацию и попробуйте снова."
     override val errNoRoutes = "Сейчас туда не добраться."
     override val errNetwork = "Нет подключения к интернету. Попробуйте снова."

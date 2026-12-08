@@ -459,6 +459,10 @@ abstract class Strings {
     abstract fun widerWalkNote(usual: Int, wider: Int): String
     abstract fun maxWalkHint(wider: Int): String
 
+    // ---- The last way there today ----------------------------------------------------------------
+    abstract fun lastWayToday(time: String): String
+    abstract fun lastWayShabbat(time: String): String
+
     // ---- Data -------------------------------------------------------------------------------
     abstract val cableShort: String
     abstract fun platform(track: String?, floor: String?): String

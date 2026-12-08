@@ -14,8 +14,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // The only place to bump the version: raise versionCode by 1 with every release.
-        versionCode = 9
-        versionName = "1.3.0"
+        versionCode = 10
+        versionName = "1.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Modern phones (arm64) + the x86_64 emulator; keeps MapLibre's native libs small.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }

@@ -65,6 +65,12 @@ internal object English : Strings() {
     override val settings = "Settings"
     override val droppedPin = "Dropped pin"
     override val onABus = "On a bus?"
+    override val readOutStops = "Read out stops"
+    override val readOutStopsHint = "Says each next stop and when to get off, aloud or in your headphones"
+    override fun sayNextStop(stop: String) = "Next stop: $stop"
+    override fun sayGetOffNext(stop: String) = "Get off at the next stop, $stop"
+    override fun sayGetOffNow(stop: String) = "Get off now. $stop"
+    override fun sayBoardSoon(what: String) = what
     override val showPlaces = "Show places"
     override val expandMap = "Expand map"
     override val myLocation = "My location"

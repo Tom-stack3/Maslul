@@ -22,6 +22,8 @@ data class GuideState(
     val alertKey: String?,
     val progress: Float,
     val finished: Boolean,
+    /** On a ride: the next stop it calls at. */
+    val nextStop: String? = null,
 )
 
 /**
@@ -106,13 +108,15 @@ class TripGuide(private val itinerary: Itinerary, private val destination: Strin
         }
         val arriveAt = live[legIndex]?.alightExpected ?: leg.end
         val title = "${modeName(leg.mode)} ${leg.lineLabel} ${S.arrow} ${leg.to.name}"
+        val next = all.getOrNull(all.size - remaining.coerceAtLeast(1))?.name?.takeIf { it.isNotBlank() }
         return when {
-            remaining <= 0 -> GuideState(legIndex, S.getOffNow, leg.to.name, GuideAlert.GET_OFF_NOW, "off-$legIndex", progress, false)
+            remaining <= 0 -> GuideState(legIndex, S.getOffNow, leg.to.name, GuideAlert.GET_OFF_NOW, "off-$legIndex", progress, false,
+                leg.to.name)
             remaining == 1 -> GuideState(
-                legIndex, S.getOffNextStop, leg.to.name, GuideAlert.GET_OFF_NEXT, "next-$legIndex", progress, false,
+                legIndex, S.getOffNextStop, leg.to.name, GuideAlert.GET_OFF_NEXT, "next-$legIndex", progress, false, next,
             )
             else -> GuideState(
-                legIndex, title, S.stopsGetOff(remaining, Fmt.time(arriveAt)), null, null, progress, false,
+                legIndex, title, S.stopsGetOff(remaining, Fmt.time(arriveAt)), null, null, progress, false, next,
             )
         }
     }

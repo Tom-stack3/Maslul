@@ -575,4 +575,8 @@ internal object Russian : Strings() {
     // ---- The last way there today ------------------------------------------------------------
     override fun lastWayToday(time: String) = "Последний вариант сегодня — выезд в $time"
     override fun lastWayShabbat(time: String) = "Последний вариант до шаббата — выезд в $time"
+    override fun lastWayHome(time: String) = "Последний путь обратно домой — в $time"
+    override fun lastWayHomeShabbat(time: String) = "Последний путь обратно домой до шаббата — в $time"
+    override val noWayHomeToday = "Сегодня домой автобусом или поездом уже не вернуться"
+    override val noWayHomeHint = "Нажмите, чтобы увидеть следующие пути домой"
 }

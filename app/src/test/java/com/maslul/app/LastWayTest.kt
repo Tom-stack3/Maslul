@@ -145,4 +145,70 @@ class LastWayTest {
         val failed = runCatching { runBlocking { LastWay.find(il("2026-12-08T22:00"), USUAL) { _, _ -> throw java.io.IOException("offline") } } }
         assertTrue(failed.exceptionOrNull() is java.io.IOException)
     }
+
+    private fun back(arrive: Instant, vararg ways: Itinerary) = runBlocking { LastWay.findBack(arrive, Planner(ways.toList())::plan) }
+
+    @Test
+    fun anEveningOutSaysTheLastWayBackHome() {
+        // Getting there at 19:30 on a Tuesday: the last bus home tonight is at 00:15.
+        val ways = arrayOf(bus("a", "2026-12-08T20:00"), bus("b", "2026-12-08T22:30"), bus("last", "2026-12-09T00:15"),
+            bus("morning", "2026-12-09T05:30"))
+        assertEquals(LastWay.Back.Last(ways[2]), back(il("2026-12-08T19:30"), *ways))
+        // Also in the afternoon, when you plan the evening.
+        assertEquals(LastWay.Back.Last(ways[2]), back(il("2026-12-08T14:00"), *ways))
+    }
+
+    @Test
+    fun notOnTheWayToWorkInTheMorning() {
+        val ways = arrayOf(bus("a", "2026-12-08T09:00"), bus("last", "2026-12-09T00:15"))
+        assertNull(back(il("2026-12-08T08:30"), *ways))
+        // Unless it leaves soon after all (a quiet line that stops at noon).
+        val quiet = arrayOf(bus("a", "2026-12-08T09:00"), bus("last", "2026-12-08T11:00"), bus("next", "2026-12-09T09:00"))
+        assertEquals(LastWay.Back.Last(quiet[1]), back(il("2026-12-08T08:30"), *quiet))
+    }
+
+    @Test
+    fun fridayMorningSaysTheLastWayBackBeforeShabbat() {
+        // Friday 11 December 2026, getting there at 10:00; the buses stop at 16:00 till Saturday night.
+        val ways = arrayOf(bus("a", "2026-12-11T12:00"), bus("last", "2026-12-11T15:40"), bus("sat", "2026-12-12T19:30"))
+        val b = back(il("2026-12-11T10:00"), *ways)
+        assertEquals(LastWay.Back.Last(ways[1]), b)
+        assertTrue(LastWay.beforeShabbat((b as LastWay.Back.Last).way))
+    }
+
+    @Test
+    fun outPastTheLastBusThereIsNoWayBackToday() {
+        // Friday 17:00: nothing home until Saturday night.
+        val ways = arrayOf(bus("gone", "2026-12-11T15:40"), bus("sat", "2026-12-12T19:30"))
+        assertEquals(LastWay.Back.None, back(il("2026-12-11T17:00"), *ways))
+        // The planner finds nothing at all (no route): it can't tell, so says nothing.
+        assertNull(back(il("2026-12-11T17:00")))
+        // At 02:00, after the night's last bus, it's plain: nothing said.
+        val night = arrayOf(bus("morning", "2026-12-09T05:30"))
+        assertNull(back(il("2026-12-09T02:00"), *night))
+    }
+
+    @Test
+    fun aWayBackOnFootOnlyIsNoWayBack() {
+        // Only walking home tonight (the planner offers it): the buses are tomorrow's.
+        val ways = arrayOf(walk("walk", "2026-12-08T20:00", 70), bus("morning", "2026-12-09T05:30"))
+        assertEquals(LastWay.Back.None, back(il("2026-12-08T20:00"), *ways))
+    }
+
+    @Test
+    fun theLastWayBackMayLeaveRightAsYouGetThere() {
+        val ways = arrayOf(bus("last", "2026-12-11T15:35"), bus("sat", "2026-12-12T19:30"))
+        assertEquals(LastWay.Back.Last(ways[0]), back(il("2026-12-11T15:30"), *ways))
+    }
+
+    @Test
+    fun aWayBackThatGetsInInTheMorningIsntTonights() {
+        // Haifa, a weekday evening: a night train way at 03:54 gets home at 06:17. The 23:10 is tonight's last.
+        val ways = arrayOf(bus("a", "2026-12-08T22:00", 110), bus("last", "2026-12-08T23:10", 110),
+            bus("overnight", "2026-12-09T03:54", 143), bus("morning", "2026-12-09T05:00", 110))
+        assertEquals(LastWay.Back.Last(ways[1]), back(il("2026-12-08T20:00"), *ways))
+        // A night bus home by 05:00 still counts.
+        val night = arrayOf(bus("a", "2026-12-08T22:00", 60), bus("night", "2026-12-09T03:30", 80))
+        assertEquals(LastWay.Back.Last(night[1]), back(il("2026-12-08T20:00"), *night))
+    }
 }

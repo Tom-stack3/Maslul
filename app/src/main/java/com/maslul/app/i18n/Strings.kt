@@ -410,6 +410,22 @@ abstract class Strings {
     abstract val directions: String
     abstract val liveLower: String
     abstract val scheduledLower: String
+    // "Tell me when it's close": a bus followed to its stop
+    abstract val tellMeWhenClose: String
+    abstract fun busTo(ride: String, headsign: String): String
+    abstract val howLongBefore: String
+    abstract fun leadMinutes(minutes: Int): String
+    abstract val notifyMe: String
+    abstract val stopWatching: String
+    abstract val watchingIt: String
+    abstract fun watchingBus(ride: String, stop: String): String
+    abstract fun watchingBuses(count: Int): String
+    abstract val busWatchStarting: String
+    abstract fun busAway(ride: String, minutes: Int): String
+    abstract fun busClose(ride: String, minutes: Int): String
+    abstract fun busArriving(ride: String): String
+    abstract fun busCloseText(headsign: String, stop: String): String
+    abstract val busWatchHint: String
     abstract val loadingTrip: String
     abstract val tripUnavailable: String
     abstract val tripUnavailableHint: String

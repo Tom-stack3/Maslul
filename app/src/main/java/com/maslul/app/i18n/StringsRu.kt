@@ -74,6 +74,12 @@ internal object Russian : Strings() {
     override val settings = "Настройки"
     override val droppedPin = "Метка на карте"
     override val onABus = "В автобусе?"
+    override val readOutStops = "Объявлять остановки"
+    override val readOutStopsHint = "Вслух или в наушниках: каждая следующая остановка и когда выходить"
+    override fun sayNextStop(stop: String) = "Следующая остановка: $stop"
+    override fun sayGetOffNext(stop: String) = "Выходите на следующей остановке, $stop"
+    override fun sayGetOffNow(stop: String) = "Выходите сейчас. $stop"
+    override fun sayBoardSoon(what: String) = what
     override val showPlaces = "Показать места"
     override val expandMap = "Развернуть карту"
     override val myLocation = "Моё местоположение"

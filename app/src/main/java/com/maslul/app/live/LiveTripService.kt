@@ -1,5 +1,12 @@
 package com.maslul.app.live
 
+import com.maslul.app.data.languageOrDefault
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.flow.update
+import java.util.Locale
+import android.speech.tts.TextToSpeech
+import android.os.Bundle
+import android.media.AudioAttributes
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -31,10 +38,17 @@ import com.maslul.app.i18n.S
 
 /** The trip being guided, shared with the UI (same process). */
 object ActiveTrip {
-    data class Session(val itinerary: Itinerary, val destination: String, val state: GuideState? = null)
+    /** [speak]: the stops and alerts read out aloud ("read out stops"). */
+    data class Session(val itinerary: Itinerary, val destination: String, val state: GuideState? = null, val speak: Boolean = false)
 
     internal val _session = MutableStateFlow<Session?>(null)
     val session: StateFlow<Session?> = _session.asStateFlow()
+
+    fun setSpeak(on: Boolean) = _session.update { it?.copy(speak = on) }
+
+    /** What was said aloud on this trip, the latest last (for the screen, and tests). */
+    internal val _spoken = MutableStateFlow<List<String>>(emptyList())
+    val spoken: StateFlow<List<String>> = _spoken.asStateFlow()
 }
 
 /**
@@ -83,7 +97,12 @@ class LiveTripService : LifecycleService() {
                 }
             }
             val state = guide.update(pos, now, live)
-            ActiveTrip._session.value = session.copy(state = state)
+            // As it is now: the read-out switch may have changed since the trip started.
+            val current = ActiveTrip._session.updateAndGet { s -> (s?.takeIf { it.itinerary.id == session.itinerary.id } ?: session).copy(state = state) }!!
+            if (current.speak) {
+                Speech.say(said, state)?.let(::speak)
+                said = state
+            } else said = null
             NotificationManagerCompat.from(this).runCatching {
                 notify(NOTIF_ID, ongoing(state.title, state.text, state.progress))
             }
@@ -151,6 +170,40 @@ class LiveTripService : LifecycleService() {
         runCatching { NotificationManagerCompat.from(this).notify(ALERT_ID, n) }
     }
 
+    /** The state last read out from: what's said is what changed since (null: nothing yet, or read-out off). */
+    private var said: GuideState? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val pending = ArrayList<String>()
+
+    /** Says [text] aloud, as navigation, lowering music meanwhile; the speech engine starts on first use. */
+    private fun speak(text: String) {
+        ActiveTrip._spoken.update { (it + text).takeLast(20) }
+        if (tts == null) tts = TextToSpeech(applicationContext) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                tts?.language = Locale.forLanguageTag(MaslulApp.instance.store.data.value.settings.languageOrDefault().code)
+                tts?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                pending.forEach { say(it) }
+            }
+            pending.clear()
+        }
+        if (ttsReady) say(text) else pending += text
+    }
+
+    private fun say(text: String) {
+        tts?.speak(text, TextToSpeech.QUEUE_ADD, Bundle().apply {
+            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC)
+        }, text.hashCode().toString())
+    }
+
+    override fun onDestroy() {
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+
     private fun stop() {
         loop?.cancel()
         ActiveTrip._session.value = null
@@ -186,7 +239,10 @@ class LiveTripService : LifecycleService() {
         }
 
         fun start(ctx: Context, itinerary: Itinerary, destination: String) {
-            ActiveTrip._session.value = ActiveTrip.Session(itinerary, destination)
+            // Another way on the same trip (from "other ways") keeps reading out as it was.
+            val before = ActiveTrip.session.value
+            if (before == null) ActiveTrip._spoken.value = emptyList()
+            ActiveTrip._session.value = ActiveTrip.Session(itinerary, destination, speak = before?.speak == true)
             ContextCompat.startForegroundService(ctx, Intent(ctx, LiveTripService::class.java))
         }
 

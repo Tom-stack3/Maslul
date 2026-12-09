@@ -73,6 +73,12 @@ internal object Hebrew : Strings() {
     override val settings = "הגדרות"
     override val droppedPin = "נעץ במפה"
     override val onABus = "באוטובוס?"
+    override val readOutStops = "הקראת תחנות"
+    override val readOutStopsHint = "אומר בקול, או באוזניות, כל תחנה הבאה ומתי לרדת"
+    override fun sayNextStop(stop: String) = "התחנה הבאה: $stop"
+    override fun sayGetOffNext(stop: String) = "לרדת בתחנה הבאה, $stop"
+    override fun sayGetOffNow(stop: String) = "לרדת עכשיו. $stop"
+    override fun sayBoardSoon(what: String) = what
     override val showPlaces = "הצגת מקומות"
     override val expandMap = "הגדלת המפה"
     override val myLocation = "המיקום שלי"

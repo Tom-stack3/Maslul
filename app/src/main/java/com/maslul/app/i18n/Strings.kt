@@ -64,6 +64,13 @@ abstract class Strings {
     abstract val settings: String
     abstract val droppedPin: String
     abstract val onABus: String
+    // Read out stops, on the way
+    abstract val readOutStops: String
+    abstract val readOutStopsHint: String
+    abstract fun sayNextStop(stop: String): String
+    abstract fun sayGetOffNext(stop: String): String
+    abstract fun sayGetOffNow(stop: String): String
+    abstract fun sayBoardSoon(what: String): String
     abstract val showPlaces: String
     abstract val expandMap: String
     abstract val myLocation: String

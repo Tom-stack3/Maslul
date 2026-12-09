@@ -1,5 +1,7 @@
 package com.maslul.app.ui.nav
 
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -525,6 +527,24 @@ private fun DetailHeader(
             }
             OutlinedButton(onClick = onShare, shape = CircleShape, modifier = Modifier.height(46.dp)) {
                 Icon(Icons.Rounded.Share, S.share, Modifier.size(18.dp))
+            }
+        }
+        // On the way: the stops read out aloud.
+        if (active && itin.legs.any { it.mode.isTransit }) {
+            val session by ActiveTrip.session.collectAsState()
+            val speak = session?.speak == true
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp))
+                    .clickable { ActiveTrip.setSpeak(!speak) }.padding(vertical = 6.dp).testTag("read_out"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.RecordVoiceOver, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(S.readOutStops, style = MaterialTheme.typography.bodyLarge)
+                    Text(S.readOutStopsHint, style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.subtle)
+                }
+                Switch(checked = speak, onCheckedChange = { ActiveTrip.setSpeak(it) }, modifier = Modifier.testTag("read_out_switch"))
             }
         }
     }

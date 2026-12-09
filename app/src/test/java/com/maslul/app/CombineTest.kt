@@ -5,6 +5,7 @@ import com.maslul.app.data.Itinerary
 import com.maslul.app.data.Leg
 import com.maslul.app.data.LiveCall
 import com.maslul.app.data.LiveStatus
+import com.maslul.app.data.Ranking
 import com.maslul.app.data.StopCall
 import com.maslul.app.data.TransitMode
 import org.junit.Assert.assertEquals
@@ -443,5 +444,56 @@ class CombineTest {
         // A bus that passed which you're not on says nothing about the trip.
         assertSame(itin, Combine.expected(itin) { passed })
         assertSame(itin, Combine.expected(itin, riding = "another") { passed })
+    }
+
+    // This morning's case: 4 min walk to A; the 49 from A to B in 4 min or in 13; 400 m to C; the 575 from C at 35.
+    private fun b49(start: Int) = bus("49", "A", 0.2, "B", 5.0, start, start + 16)
+    private fun viaB(first: Int, l575: Int = 35) = itin(
+        "49@$first+575", walk(0.0, 0.2, first - 4, first), b49(first), walk(5.0, 5.4, first + 16, first + 21),
+        bus("575", "C", 5.4, "D", 9.0, l575, l575 + 18), walk(9.0, 9.2, l575 + 18, l575 + 22),
+    )
+
+    @Test
+    fun aTightFirstConnectionTakesTheEarlierBus() {
+        val planned = viaB(13)
+        assertTrue(Ranking.riskiest(planned) != null)
+        val out = Combine.safer(planned, listOf(b49(4), b49(13)), notBefore = at(0))
+        assertEquals(at(4), out.firstTransit!!.start)
+        // The walk to it leaves now; the rest, and getting in, as planned.
+        assertEquals(at(0), out.start)
+        assertEquals(at(0), out.legs[0].start)
+        assertEquals(at(4), out.legs[0].end)
+        assertEquals(planned.end, out.end)
+        assertEquals(planned.legs.drop(2), out.legs.drop(2))
+        assertNull(Ranking.riskiest(out))
+        assertEquals(planned.id, out.id)
+    }
+
+    @Test
+    fun theLatestEarlierBusThatGivesTimeToSpare() {
+        // Each leaves time to change (a 200 m walk, then 15, 11 or 4½ minutes to spare): the latest, so the least waiting.
+        assertEquals(at(12), Combine.safer(viaB(13), listOf(b49(4), b49(8), b49(12)), at(0)).firstTransit!!.start)
+        // Half a minute sooner isn't time to spare: nothing better than as planned.
+        val half = b49(13).copy(start = at(13).minusSeconds(30), end = at(29).minusSeconds(30), tripId = "half")
+        assertEquals(at(13), Combine.safer(viaB(13), listOf(half), at(0)).firstTransit!!.start)
+    }
+
+    @Test
+    fun onlyABusThereIsTimeToCatch() {
+        // Two minutes from now, the 4-minute bus is a 4-minute walk away: gone.
+        val planned = viaB(13)
+        assertSame(planned, Combine.safer(planned, listOf(b49(4), b49(13)), at(2)))
+        // Nor one that leaves far sooner (rather a tight change than a 20-minute wait).
+        assertSame(planned, Combine.safer(planned, listOf(b49(-5)), at(-30)))
+    }
+
+    @Test
+    fun aComfortableConnectionStaysAsPlanned() {
+        val planned = viaB(13, l575 = 40)
+        assertNull(Ranking.riskiest(planned))
+        assertSame(planned, Combine.safer(planned, listOf(b49(4)), at(0)))
+        // Another line or stop isn't the same ride.
+        val other = bus("49", "Z", 0.9, "B", 5.0, 4, 20)
+        assertEquals(at(13), Combine.safer(viaB(13), listOf(other), at(0)).firstTransit!!.start)
     }
 }

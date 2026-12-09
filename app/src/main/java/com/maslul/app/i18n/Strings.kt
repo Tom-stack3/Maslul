@@ -462,6 +462,10 @@ abstract class Strings {
     // ---- The last way there today ----------------------------------------------------------------
     abstract fun lastWayToday(time: String): String
     abstract fun lastWayShabbat(time: String): String
+    abstract fun lastWayHome(time: String): String
+    abstract fun lastWayHomeShabbat(time: String): String
+    abstract val noWayHomeToday: String
+    abstract val noWayHomeHint: String
 
     // ---- Data -------------------------------------------------------------------------------
     abstract val cableShort: String

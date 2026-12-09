@@ -255,16 +255,24 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     /** Folds options that differ only by line into one, then ranks and adds more lines found per ride. */
     private fun ranked(list: List<Itinerary>): List<Itinerary> {
         val arriveBy = timeMode == TimeMode.ARRIVE
-        val best = list.sortedBy { Ranking.score(it, arriveBy, walkMps, rail) }
         val now = Instant.now()
-        return Ranking.rank(Combine.merge(best), arriveBy, walkMps, rail).map { itin ->
+        // A tight first connection: an earlier bus that makes it with time to spare, if there's one to catch
+        // (from now, or from the time asked to leave at).
+        val leaveFrom = if (arriveBy) now else maxOf(now, time?.toInstant()?.takeIf { timeMode != TimeMode.NOW } ?: now)
+        val safer = list.map { itin ->
+            val first = itin.firstTransit
+            val found = first?.let { rides[TransitRepository.rideBucket(it)] }
+            if (found == null || first.tripId != null && first.tripId == onBoardTripId) itin else Combine.safer(itin, found, leaveFrom, walkMps)
+        }
+        val best = safer.sortedBy { Ranking.score(it, arriveBy, walkMps, rail) }
+        return Combine.fold(Ranking.rank(Combine.merge(best), arriveBy, walkMps, rail).map { itin ->
             itin.legs.indices.fold(itin) { acc, i ->
                 val found = rides[TransitRepository.rideBucket(acc.legs[i])]
                 // Already on board: there's no other bus to take for this part.
                 val ridden = acc.legs[i].tripId != null && acc.legs[i].tripId == onBoardTripId
                 if (found == null || !acc.legs[i].mode.isTransit || ridden) acc else Combine.addAlternatives(acc, i, found, now)
             }
-        }
+        })
     }
 
     /** Looks up other lines riding the same hops as the top options, then re-combines. */

@@ -322,5 +322,57 @@ object Combine {
 
     private fun Leg.shift(sec: Long) = if (sec == 0L) this else copy(start = start.plusSeconds(sec), end = end.plusSeconds(sec))
 
+    /** The most a safer first bus may leave before the one planned (see [safer]). */
+    const val SAFER_SEC = 15 * 60L
+
+    /**
+     * When the first ride makes its connection only just (a [Ranking.Transfer.tight] one), takes an
+     * earlier bus from [rides] (rides between the same two stops) that gets there with time to spare
+     * instead: you get in just the same, only leaving a little sooner. A planner offers the latest bus
+     * that makes the connection, however tight; the one before it, leaving in 4 minutes, is safer than
+     * the one in 13 that leaves 3 minutes to change. The bus must leave no earlier than [notBefore] plus
+     * the walk to it, and at most [SAFER_SEC] before the planned one; of those that fit, the latest.
+     */
+    fun safer(itin: Itinerary, rides: List<Leg>, notBefore: Instant, walkMps: Double = 1.3): Itinerary {
+        val first = itin.legs.indexOfFirst { it.mode.isTransit }
+        if (first < 0) return itin
+        val leg = itin.legs[first]
+        val before = itin.legs.subList(0, first)
+        // A driver's lift, or the user's own shuttle, leaves when it does.
+        if (leg.fixed || leg.shuttleId != null || before.any { it.fixed }) return itin
+        val t = Ranking.transfers(itin, walkMps).firstOrNull()?.takeIf { it.tight } ?: return itin
+        val endBy = leg.end.minusSeconds(Ranking.TIGHT_SEC - t.slackSec)
+        val from = maxOf(notBefore.plusSeconds(before.sumOf { it.durationSec }), leg.start.minusSeconds(SAFER_SEC))
+        val pick = rides
+            .filter { sameRide(it, leg) && !sameTrip(it, leg) && it.start.isBefore(leg.start) }
+            .filter { !it.start.isBefore(from) && !it.end.isAfter(endBy) }
+            .maxByOrNull { it.start } ?: return itin
+        val legs = itin.legs.toMutableList()
+        legs[first] = pick.copy(alternatives = emptyList())
+        // The walk to it ends as it leaves.
+        for (i in first - 1 downTo 0) {
+            val next = legs[i + 1].start
+            legs[i] = legs[i].copy(start = next.minusSeconds(legs[i].durationSec), end = next)
+        }
+        return itin.copy(start = legs.first().start, legs = legs)
+    }
+
+    /**
+     * Drops an option that's one above it taken on another bus it already offers: the same rides
+     * between the same stops, each among that option's buses ([Leg.options]). [list] is best first.
+     */
+    fun fold(list: List<Itinerary>): List<Itinerary> {
+        val kept = ArrayList<Itinerary>()
+        for (x in list) if (kept.none { covers(it, x) }) kept += x
+        return kept
+    }
+
+    private fun covers(k: Itinerary, x: Itinerary): Boolean {
+        val tk = k.transitLegs
+        val tx = x.transitLegs
+        if (tk.isEmpty() || tk.size != tx.size) return false
+        return tk.indices.all { i -> sameRide(tk[i], tx[i]) && tk[i].options.any { sameTrip(it, tx[i]) } }
+    }
+
     private fun withLeg(itin: Itinerary, i: Int, leg: Leg) = itin.copy(legs = itin.legs.toMutableList().also { it[i] = leg })
 }

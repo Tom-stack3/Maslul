@@ -496,4 +496,17 @@ class CombineTest {
         val other = bus("49", "Z", 0.9, "B", 5.0, 4, 20)
         assertEquals(at(13), Combine.safer(viaB(13), listOf(other), at(0)).firstTransit!!.start)
     }
+
+    @Test
+    fun theSameWayOnTheNextBusIsOneOption() {
+        val now = direct("49", 4, 40)
+        val next = direct("49", 13, 49)
+        // Before the next buses are known: both.
+        assertEquals(2, Combine.fold(listOf(now, next)).size)
+        // Once the first offers the 13-minute bus as well: one.
+        val offered = Combine.addAlternatives(now, 1, listOf(next.transitLegs.single()), at(0))
+        assertEquals(listOf(offered), Combine.fold(listOf(offered, next)))
+        // A different way stays.
+        assertEquals(2, Combine.fold(listOf(offered, viaB(13))).size)
+    }
 }

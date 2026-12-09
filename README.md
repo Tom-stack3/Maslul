@@ -19,6 +19,7 @@ Get the latest APK from the [Releases](../../releases) page. A Play Store releas
 - In English, Hebrew (right to left) or Russian: follows the phone, or pick one in Settings
 - Says when the last way there leaves, late at night and before Shabbat; going out, also when the last way back home leaves (or that none is left today)
 - Long-press a line on a stop's board: "tell me when it's close", 2, 5 or 10 minutes before the bus gets there (live where tracked)
+- On a long ride, "wake me before my stop": an alarm, even on silent, two stops or four minutes before you get off
 - When nothing leaves soon nearby (late at night, on Shabbat), also looks for rides up to a 50-minute walk away instead of only offering tomorrow's first bus
 - Operator colors (Egged, Dan, Metropoline, …) and bus platform numbers at big stations
 - **Simple Maslul**: an optional mode with six big buttons and plain step-by-step directions, in English, Hebrew or Russian. Made for grandparents; turn it on in Settings

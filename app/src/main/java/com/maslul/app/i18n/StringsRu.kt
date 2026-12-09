@@ -74,6 +74,21 @@ internal object Russian : Strings() {
     override val settings = "Настройки"
     override val droppedPin = "Метка на карте"
     override val onABus = "В автобусе?"
+    override val howFar = "Как далеко?"
+    override fun reachMinutes(minutes: Int) = "$minutes мин"
+    override fun reachFrom(place: String) = "От: $place, выезд сейчас"
+    override val reachFromHere = "Отсюда, выезд сейчас"
+    override fun reachCount(stops: Int, minutes: Int) = "Остановок за $minutes мин: %,d".format(java.util.Locale.US, stops)
+    override fun reachStop(minutes: Int, rides: Int) = "$minutes мин · " + when {
+        rides == 0 -> "пешком"
+        rides == 1 -> "1 поездка"
+        rides in 2..4 -> "$rides поездки"
+        else -> "$rides поездок"
+    }
+    override val waysThere = "Как добраться"
+    override val reachHint = "Нажмите на остановку, чтобы увидеть, как добраться. Долгое нажатие на карту — начать из другого места."
+    override val reachFinding = "Ищем, куда можно добраться…"
+    override val reachFailed = "Не удалось найти, куда можно добраться отсюда."
     override val showPlaces = "Показать места"
     override val expandMap = "Развернуть карту"
     override val myLocation = "Моё местоположение"

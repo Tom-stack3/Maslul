@@ -64,6 +64,17 @@ abstract class Strings {
     abstract val settings: String
     abstract val droppedPin: String
     abstract val onABus: String
+    // How far you get in a given time (the reach map)
+    abstract val howFar: String
+    abstract fun reachMinutes(minutes: Int): String
+    abstract fun reachFrom(place: String): String
+    abstract val reachFromHere: String
+    abstract fun reachCount(stops: Int, minutes: Int): String
+    abstract fun reachStop(minutes: Int, rides: Int): String
+    abstract val waysThere: String
+    abstract val reachHint: String
+    abstract val reachFinding: String
+    abstract val reachFailed: String
     abstract val showPlaces: String
     abstract val expandMap: String
     abstract val myLocation: String

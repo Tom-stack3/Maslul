@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material3.BottomSheetScaffold
@@ -176,6 +177,9 @@ class NavHomeModel(nav: AppNav) : ScreenModel(nav) {
         })
     }
 
+    /** How far you get from [at] (where you are) in a given time. */
+    fun howFar(at: GeoPoint) = nav.push(ReachModel(nav, CurrentLocation, at))
+
     /** Place whose favourite label is being edited. */
     var favoriteDraft by mutableStateOf<FavoriteDraft?>(null)
 
@@ -308,6 +312,26 @@ fun NavHomeScreen(model: NavHomeModel) {
                                     Spacer(Modifier.width(6.dp))
                                     Text(S.onABus, style = MaterialTheme.typography.labelLarge)
                                 }
+                            }
+                        }
+                        // How far you get from here in a given time.
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            onClick = {
+                                model.scope.launch {
+                                    (model.location.current() ?: user)?.let(model::howFar)
+                                        ?: permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
+                                }
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            shadowElevation = 4.dp,
+                            color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.testTag("how_far"),
+                        ) {
+                            Row(Modifier.padding(start = 12.dp, end = 14.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Explore, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(S.howFar, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                         Spacer(Modifier.weight(1f))

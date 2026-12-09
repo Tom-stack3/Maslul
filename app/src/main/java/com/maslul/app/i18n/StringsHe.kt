@@ -73,6 +73,20 @@ internal object Hebrew : Strings() {
     override val settings = "הגדרות"
     override val droppedPin = "נעץ במפה"
     override val onABus = "באוטובוס?"
+    override val howFar = "כמה רחוק?"
+    override fun reachMinutes(minutes: Int) = "$minutes דק׳"
+    override fun reachFrom(place: String) = "מ־$place, יוצאים עכשיו"
+    override val reachFromHere = "ממקומך, יוצאים עכשיו"
+    override fun reachCount(stops: Int, minutes: Int) = "%,d תחנות בתוך $minutes דק׳".format(java.util.Locale.US, stops)
+    override fun reachStop(minutes: Int, rides: Int) = "$minutes דק׳ · " + when (rides) {
+        0 -> "ברגל"
+        1 -> "נסיעה אחת"
+        else -> "$rides נסיעות"
+    }
+    override val waysThere = "דרכים להגיע"
+    override val reachHint = "הקישו על תחנה כדי לראות איך מגיעים. לחיצה ארוכה על המפה מתחילה ממקום אחר."
+    override val reachFinding = "מחפשים לאן אפשר להגיע…"
+    override val reachFailed = "לא הצלחנו למצוא לאן אפשר להגיע מכאן."
     override val showPlaces = "הצגת מקומות"
     override val expandMap = "הגדלת המפה"
     override val myLocation = "המיקום שלי"

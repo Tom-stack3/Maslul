@@ -1,5 +1,10 @@
 package com.maslul.app.ui.nav
 
+import com.maslul.app.live.CalendarEvents
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.Manifest
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Size
@@ -189,6 +194,8 @@ fun SettingsScreen(model: SettingsModel) {
                         label = { Text(S.min(m.toLong())) })
                 }
             }
+
+            CalendarSwitch(model, s.calendar)
 
             SectionHeader(S.simpleMaslul)
             SettingSwitch(
@@ -395,6 +402,22 @@ private fun DrivingBus(run: Int, modifier: Modifier) {
                     rotate(spin, c) { drawLine(tyre, c, Offset(c.x, c.y - 1.1f * u), strokeWidth = 0.5f * u) }
                 }
             }
+        }
+    }
+}
+
+/** Calendar events: on only once reading the calendar is allowed. */
+@Composable
+private fun CalendarSwitch(model: SettingsModel, on: Boolean) {
+    val ctx = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) model.store.updateSettings { it.copy(calendar = true) }
+    }
+    SettingSwitch(S.calendarSetting, S.calendarSettingHint, on && CalendarEvents.allowed(ctx), Modifier.testTag("calendar_switch")) { c ->
+        when {
+            !c -> model.store.updateSettings { it.copy(calendar = false) }
+            CalendarEvents.allowed(ctx) -> model.store.updateSettings { it.copy(calendar = true) }
+            else -> ask.launch(Manifest.permission.READ_CALENDAR)
         }
     }
 }

@@ -64,6 +64,16 @@ abstract class Strings {
     abstract val settings: String
     abstract val droppedPin: String
     abstract val onABus: String
+    // When to leave for the next event in the calendar
+    abstract val calendarSetting: String
+    abstract val calendarSettingHint: String
+    abstract fun eventAt(title: String, time: String): String
+    abstract fun leaveBy(time: String): String
+    abstract fun leaveInMin(minutes: Long): String
+    abstract val leaveNowShort: String
+    abstract fun cantMakeIt(time: String): String
+    abstract val untitledEvent: String
+    abstract val onFoot: String
     abstract val showPlaces: String
     abstract val expandMap: String
     abstract val myLocation: String

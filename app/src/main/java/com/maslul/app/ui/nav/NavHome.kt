@@ -1,5 +1,17 @@
 package com.maslul.app.ui.nav
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.rounded.Event
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import java.time.Instant
+import com.maslul.app.live.CalendarEvents
+import com.maslul.app.data.GeoMath
+import com.maslul.app.data.IsraelZone
+import com.maslul.app.data.TransitousApi
+import com.maslul.app.data.Itinerary
+import com.maslul.app.data.NextEvent
+import com.maslul.app.data.CalEvent
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -174,6 +186,44 @@ class NavHomeModel(nav: AppNav) : ScreenModel(nav) {
         nav.push(OnBoardModel(nav) { p ->
             nav.replace(SearchModel(nav, from = p, to = null, editing = SearchField.TO) { f, t -> nav.replace(RoutesModel(nav, f, t!!)) })
         })
+    }
+
+    /** The next event in the calendar with a place, and the way that gets there on time (see [NextEvent]). */
+    data class EventTrip(val event: CalEvent, val place: Place, val way: Itinerary?, val arriveBy: Instant)
+
+    var eventTrip by mutableStateOf<EventTrip?>(null)
+        private set
+    /** The time now; tests set another. */
+    @androidx.annotation.VisibleForTesting
+    var clock: () -> Instant = Instant::now
+    private val eventPlaces = HashMap<String, Place?>()
+
+    /** Into [eventTrip], while the calendar setting is on: the next event's place, looked up once, and the way there. */
+    suspend fun refreshEvent() {
+        val s = store.data.value.settings
+        if (!s.calendar || !CalendarEvents.allowed(app)) { eventTrip = null; return }
+        val now = clock()
+        val event = NextEvent.pick(withContext(Dispatchers.IO) { CalendarEvents.upcoming(app, now, NextEvent.AHEAD) }, now)
+            ?: run { eventTrip = null; return }
+        val here = runCatching { location.current() }.getOrNull() ?: location.last.value ?: run { eventTrip = null; return }
+        val text = NextEvent.place(event.location)!!
+        val place = if (eventPlaces.containsKey(text)) eventPlaces[text]
+        else runCatching { repo.searchPlaces(text, here).firstOrNull() }.getOrNull().also { eventPlaces[text] = it }
+        // A place that can't be found, or one you're at already: nothing to say.
+        if (place == null || GeoMath.distance(here, place.point) < NextEvent.THERE_M) { eventTrip = null; return }
+        val by = NextEvent.arriveBy(event)
+        val found = runCatching {
+            repo.plan(TransitousApi.PlanRequest(from = here, to = place.point, time = by, arriveBy = true,
+                modes = s.modes, walkSpeedMps = s.walkSpeed.mps, maxWalkMinutes = s.maxWalkMinutes, wheelchair = s.wheelchair))
+        }.getOrNull()
+        val ways = found?.let { it.itineraries + listOfNotNull(it.walkOnly) }.orEmpty()
+        eventTrip = EventTrip(event, place, NextEvent.way(ways, by, now), by)
+    }
+
+    /** The ways to the event's place, arriving on time. */
+    fun openEvent() {
+        val t = eventTrip ?: return
+        nav.push(RoutesModel(nav, CurrentLocation, t.place).apply { setTime(TimeMode.ARRIVE, t.arriveBy.atZone(IsraelZone)) })
     }
 
     /** Place whose favourite label is being edited. */
@@ -351,6 +401,14 @@ fun NavHomeScreen(model: NavHomeModel) {
 
 @Composable
 private fun HomePlaces(model: NavHomeModel, data: UserData) {
+    // When to leave for the next event in the calendar, kept fresh while the screen is shown.
+    LaunchedEffect(data.settings.calendar) {
+        while (true) {
+            model.refreshEvent()
+            delay(if (model.eventTrip != null) 60_000 else 5 * 60_000)
+        }
+    }
+    model.eventTrip?.let { EventCard(it, model.clock, onClick = model::openEvent) }
     // Home and Work share the width; labelled favourites scroll beneath them.
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp),
@@ -495,4 +553,42 @@ private fun SavedTripRow(t: SavedTrip, store: UserStore, onClick: () -> Unit) {
         onClick = onClick,
     )
     if (alerting) TripAlertDialog(store, t, LocalTime.of(8, 0)) { alerting = false }
+}
+
+/** "Dentist · 15:00 / Leave in 12 min · Bus 66": when to set off for the next event in the calendar. */
+@Composable
+private fun EventCard(t: NavHomeModel.EventTrip, clock: () -> Instant, onClick: () -> Unit) {
+    var now by remember { mutableStateOf(clock()) }
+    LaunchedEffect(t) { while (true) { now = clock(); delay(15_000) } }
+    val way = t.way
+    val leave = way?.let { NextEvent.minutesToLeave(it, now) }
+    val late = way == null || leave!! < 0
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = if (late) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp).testTag("event_card"),
+    ) {
+        val fg = if (late) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Event, null, tint = fg)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(S.eventAt(t.event.title.ifBlank { S.untitledEvent }, Fmt.time(t.event.start)),
+                    style = MaterialTheme.typography.titleSmall, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val first = when {
+                    way == null -> S.cantMakeIt(Fmt.time(t.arriveBy))
+                    leave!! <= 0 -> S.leaveNowShort
+                    leave < 60 -> S.leaveInMin(leave)
+                    else -> S.leaveBy(Fmt.time(way.start))
+                }
+                val how = way?.let { w -> w.transitLegs.map { rideName(it) }.ifEmpty { listOf(S.onFoot) }.joinToString(" · ") }
+                Text(listOfNotNull(first, how).joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("event_leave"))
+                Text(t.place.shownName, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.8f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
 }

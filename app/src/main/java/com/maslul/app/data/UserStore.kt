@@ -53,6 +53,8 @@ data class Settings(
     val language: AppLanguage? = null,
     /** The user's own Google Maps Platform key, for driving times in live traffic; null uses the usual rush hours. */
     val googleMapsKey: String? = null,
+    /** Shows on the home screen when to leave for the next event in the phone's calendar. */
+    val calendar: Boolean = false,
 )
 
 /** Languages Maslul speaks. */

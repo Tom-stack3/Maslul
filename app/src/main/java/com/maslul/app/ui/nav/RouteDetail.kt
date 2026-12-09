@@ -1,5 +1,8 @@
 package com.maslul.app.ui.nav
 
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.rounded.Alarm
+import com.maslul.app.data.WakeUp
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -525,6 +528,24 @@ private fun DetailHeader(
             }
             OutlinedButton(onClick = onShare, shape = CircleShape, modifier = Modifier.height(46.dp)) {
                 Icon(Icons.Rounded.Share, S.share, Modifier.size(18.dp))
+            }
+        }
+        // On the way, on a long ride: an alarm before getting off.
+        if (active && WakeUp.worth(itin)) {
+            val session by ActiveTrip.session.collectAsState()
+            val wake = session?.wake == true
+            Row(
+                Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp))
+                    .clickable { ActiveTrip.setWake(!wake) }.padding(vertical = 6.dp).testTag("wake_me"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Alarm, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(S.wakeMe, style = MaterialTheme.typography.bodyLarge)
+                    Text(S.wakeMeHint, style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.subtle)
+                }
+                Switch(checked = wake, onCheckedChange = { ActiveTrip.setWake(it) }, modifier = Modifier.testTag("wake_me_switch"))
             }
         }
     }

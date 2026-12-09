@@ -1,5 +1,15 @@
 package com.maslul.app.live
 
+import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.flow.update
+import com.maslul.app.data.WakeUp
+import android.os.VibratorManager
+import android.os.Vibrator
+import android.os.VibrationEffect
+import android.os.Build
+import android.media.RingtoneManager
+import android.media.Ringtone
+import android.media.AudioAttributes
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -31,10 +41,17 @@ import com.maslul.app.i18n.S
 
 /** The trip being guided, shared with the UI (same process). */
 object ActiveTrip {
-    data class Session(val itinerary: Itinerary, val destination: String, val state: GuideState? = null)
+    /** [wake]: an alarm before getting off a long ride ("wake me before my stop"). */
+    data class Session(val itinerary: Itinerary, val destination: String, val state: GuideState? = null, val wake: Boolean = false)
 
     internal val _session = MutableStateFlow<Session?>(null)
     val session: StateFlow<Session?> = _session.asStateFlow()
+
+    fun setWake(on: Boolean) = _session.update { it?.copy(wake = on) }
+
+    /** The wake-up alarm is ringing. */
+    internal val _ringing = MutableStateFlow(false)
+    val ringing: StateFlow<Boolean> = _ringing.asStateFlow()
 }
 
 /**
@@ -48,6 +65,10 @@ class LiveTripService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        if (intent?.action == ACTION_AWAKE) {
+            quiet()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             stop()
             return START_NOT_STICKY
@@ -83,7 +104,14 @@ class LiveTripService : LifecycleService() {
                 }
             }
             val state = guide.update(pos, now, live)
-            ActiveTrip._session.value = session.copy(state = state)
+            // As it is now: the wake-up switch may have changed since the trip started.
+            val current = ActiveTrip._session.updateAndGet { s -> (s?.takeIf { it.itinerary.id == session.itinerary.id } ?: session).copy(state = state) }!!
+            // Off the ride, or past the stop: the alarm has done its job.
+            if (ringingLeg != null && ringingLeg != state.legIndex) quiet()
+            val leg = session.itinerary.legs[state.legIndex]
+            if (current.wake && WakeUp.worth(leg) && WakeUp.due(state.stopsLeft, state.alightAt, now) && fired.add("wake-${state.legIndex}")) {
+                wake(state.legIndex, leg)
+            }
             NotificationManagerCompat.from(this).runCatching {
                 notify(NOTIF_ID, ongoing(state.title, state.text, state.progress))
             }
@@ -151,7 +179,69 @@ class LiveTripService : LifecycleService() {
         runCatching { NotificationManagerCompat.from(this).notify(ALERT_ID, n) }
     }
 
+    private var ringtone: Ringtone? = null
+    private var ringingLeg: Int? = null
+    private var ringEnd: Job? = null
+
+    /** Rings like an alarm (on silent too) and vibrates, until "I'm awake", getting off, or [WakeUp.RING] has passed. */
+    private fun wake(legIndex: Int, leg: Leg) {
+        quiet()
+        ringingLeg = legIndex
+        ActiveTrip._ringing.value = true
+        val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        ringtone = runCatching { RingtoneManager.getRingtone(this, uri) }.getOrNull()?.apply {
+            audioAttributes = attrs
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) isLooping = true
+            runCatching { play() }
+        }
+        vibrator()?.let { v ->
+            runCatching { v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 800, 400, 800, 400), 0), attrs) }
+        }
+        if (Notifs.canPost(this)) {
+            Notifs.ensureChannels(this)
+            val awake = PendingIntent.getService(this, 3, Intent(this, LiveTripService::class.java).setAction(ACTION_AWAKE),
+                PendingIntent.FLAG_IMMUTABLE)
+            val n = NotificationCompat.Builder(this, Notifs.CH_ALERT)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(S.wakeUpTitle)
+                .setContentText(S.wakeUpText(leg.to.name))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setContentIntent(Notifs.openAppIntent(this))
+                .setDeleteIntent(awake)
+                .addAction(0, S.imAwake, awake)
+                .setOngoing(true)
+                .build()
+            runCatching { NotificationManagerCompat.from(this).notify(WAKE_ID, n) }
+        }
+        ringEnd = lifecycleScope.launch { delay(WakeUp.RING.toMillis()); quiet() }
+    }
+
+    /** Stops the wake-up alarm, if ringing. */
+    private fun quiet() {
+        ringEnd?.cancel()
+        ringEnd = null
+        ringtone?.runCatching { stop() }
+        ringtone = null
+        vibrator()?.runCatching { cancel() }
+        ringingLeg = null
+        ActiveTrip._ringing.value = false
+        runCatching { NotificationManagerCompat.from(this).cancel(WAKE_ID) }
+    }
+
+    private fun vibrator(): Vibrator? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) getSystemService(VibratorManager::class.java)?.defaultVibrator
+        else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
+
+    override fun onDestroy() {
+        quiet()
+        super.onDestroy()
+    }
+
     private fun stop() {
+        quiet()
         loop?.cancel()
         ActiveTrip._session.value = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -161,6 +251,8 @@ class LiveTripService : LifecycleService() {
     companion object {
         private const val NOTIF_ID = 41
         private const val ALERT_ID = 42
+        const val WAKE_ID = 45
+        const val ACTION_AWAKE = "awake"
         private const val ACTION_STOP = "stop"
         /** Opens the live trip on the other ways from here. */
         const val EXTRA_REROUTE = "reroute"
@@ -186,7 +278,8 @@ class LiveTripService : LifecycleService() {
         }
 
         fun start(ctx: Context, itinerary: Itinerary, destination: String) {
-            ActiveTrip._session.value = ActiveTrip.Session(itinerary, destination)
+            // Another way on the same trip (from "other ways") keeps the wake-up as it was.
+            ActiveTrip._session.value = ActiveTrip.Session(itinerary, destination, wake = ActiveTrip.session.value?.wake == true)
             ContextCompat.startForegroundService(ctx, Intent(ctx, LiveTripService::class.java))
         }
 

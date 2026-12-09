@@ -68,7 +68,7 @@ import com.maslul.app.i18n.S
 
 data class MapLine(val points: List<GeoPoint>, val color: Color, val width: Float = 5f, val dashed: Boolean = false)
 
-enum class MarkerKind { STOP, STOP_SMALL, ORIGIN, DESTINATION }
+enum class MarkerKind { STOP, STOP_SMALL, ORIGIN, DESTINATION, DOT }
 
 data class MapMarker(
     val point: GeoPoint,
@@ -525,6 +525,8 @@ private fun markersFc(markers: List<MapMarker>) = FeatureCollection.fromFeatures
                 MarkerKind.STOP_SMALL -> { r(3.5f); fill("#FFFFFF"); stroke(hex(m.color)); sw(2f) }
                 MarkerKind.ORIGIN -> { r(7f); fill("#FFFFFF"); stroke("#0F1115"); sw(3.5f) }
                 MarkerKind.DESTINATION -> { r(8f); fill(hex(m.color)); stroke("#FFFFFF"); sw(3f) }
+                // Filled in its colour: many together read as an area (the reach map).
+                MarkerKind.DOT -> { r(4.5f); fill(hex(m.color)); stroke("#FFFFFF"); sw(1f) }
             }
         }
     },

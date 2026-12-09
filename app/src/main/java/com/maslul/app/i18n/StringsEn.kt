@@ -65,6 +65,20 @@ internal object English : Strings() {
     override val settings = "Settings"
     override val droppedPin = "Dropped pin"
     override val onABus = "On a bus?"
+    override val howFar = "How far?"
+    override fun reachMinutes(minutes: Int) = "$minutes min"
+    override fun reachFrom(place: String) = "From $place, leaving now"
+    override val reachFromHere = "From where you are, leaving now"
+    override fun reachCount(stops: Int, minutes: Int) = "%,d stops within $minutes min".format(java.util.Locale.US, stops)
+    override fun reachStop(minutes: Int, rides: Int) = "$minutes min · " + when (rides) {
+        0 -> "on foot"
+        1 -> "1 ride"
+        else -> "$rides rides"
+    }
+    override val waysThere = "Ways there"
+    override val reachHint = "Tap a stop to see how to get there. Long-press the map to start somewhere else."
+    override val reachFinding = "Finding where you can get…"
+    override val reachFailed = "Couldn't find where you can get from here."
     override val showPlaces = "Show places"
     override val expandMap = "Expand map"
     override val myLocation = "My location"

@@ -18,6 +18,7 @@ Get the latest APK from the [Releases](../../releases) page. A Play Store releas
 - Long-press the app icon for Home, Work and your saved trips: the ways there now, in one tap
 - In English, Hebrew (right to left) or Russian: follows the phone, or pick one in Settings
 - Says when the last way there leaves, late at night and before Shabbat
+- "How far?": a map of every stop you can reach from where you are in 15, 30, 45 or 60 minutes, coloured by time
 - When nothing leaves soon nearby (late at night, on Shabbat), also looks for rides up to a 50-minute walk away instead of only offering tomorrow's first bus
 - Operator colors (Egged, Dan, Metropoline, …) and bus platform numbers at big stations
 - **Simple Maslul**: an optional mode with six big buttons and plain step-by-step directions, in English, Hebrew or Russian. Made for grandparents; turn it on in Settings

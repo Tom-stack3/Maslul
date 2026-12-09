@@ -129,6 +129,13 @@ class TransitRepository(
 
     suspend fun nearbyStops(p: GeoPoint): List<Place> = transitous.nearbyStops(p)
 
+    /** Every stop reached from [from] within [minutes], leaving now, with the user's [settings] (modes, walking). */
+    suspend fun reach(from: GeoPoint, minutes: Int, settings: Settings): List<Reachable> = Reach.within(
+        transitous.oneToAll(from, minutes, modes = settings.modes, walkSpeedMps = settings.walkSpeed.mps,
+            maxWalkMinutes = settings.maxWalkMinutes, wheelchair = settings.wheelchair),
+        minutes,
+    )
+
     /** Stops and stations matching [text], biased towards [near]. */
     suspend fun searchStops(text: String, near: GeoPoint?): List<Place> =
         transitous.geocode(text, near, language, type = "STOP").filter { it.kind == PlaceKind.STOP && it.stopId != null }

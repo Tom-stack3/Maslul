@@ -184,6 +184,31 @@ class TransitousApi(private val base: String = "https://api.transitous.org") {
         return Http.getJson<StopTimesDto>(url).stopTimes.mapNotNull { it.toDomain() }
     }
 
+    /**
+     * Every stop [from] reaches within [maxMinutes] (walking, riding and changing included), leaving
+     * at [time] (null: now), with the plan's own options: [modes], walking speed and limit, wheelchair.
+     */
+    suspend fun oneToAll(
+        from: GeoPoint, maxMinutes: Int, time: Instant? = null, modes: Set<TransitMode> = TransitMode.entries.toSet(),
+        walkSpeedMps: Double = 1.2, maxWalkMinutes: Int = 15, wheelchair: Boolean = false,
+    ): List<Reachable> {
+        val url = base.toHttpUrl().newBuilder()
+            .addPathSegments("api/v6/one-to-all")
+            .addQueryParameter("one", "${from.lat},${from.lon}")
+            .addQueryParameter("maxTravelTime", maxMinutes.toString())
+            .addQueryParameter("pedestrianSpeed", walkSpeedMps.toString())
+            .addQueryParameter("maxPreTransitTime", (maxWalkMinutes * 60).toString())
+            .addQueryParameter("maxPostTransitTime", (maxWalkMinutes * 60).toString())
+            .addQueryParameter("useRoutedTransfers", "true")
+            .apply {
+                time?.let { addQueryParameter("time", queryTime(it)) }
+                motisModes(modes)?.let { addQueryParameter("transitModes", it) }
+                if (wheelchair) addQueryParameter("pedestrianProfile", "WHEELCHAIR")
+            }
+            .build()
+        return planGate.withPermit { Http.getJson<OneToAllDto>(url) }.all.mapNotNull { it.toDomain() }
+    }
+
     /** A plan request, tried again when Transitous turns it away for too many at once. */
     private suspend fun getPlan(url: HttpUrl): PlanDto {
         repeat(PLAN_RETRIES) { attempt ->
@@ -301,6 +326,21 @@ class StepDto(
     val distance: Double = 0.0,
     val streetName: String? = null,
 )
+
+@Serializable
+class OneToAllDto(val all: List<ReachDto> = emptyList())
+
+@Serializable
+class ReachDto(val place: PlaceDto = PlaceDto(), val duration: Int = 0, val k: Int = 0) {
+    fun toDomain(): Reachable? {
+        val stop = place.stopId ?: return null
+        return Reachable(
+            Place(place.name, place.lat, place.lon, kind = PlaceKind.STOP, stopId = stop, subtitle = place.stopCode),
+            minutes = duration,
+            rides = k,
+        )
+    }
+}
 
 @Serializable
 class AlertDto(val headerText: String = "", val descriptionText: String = "")

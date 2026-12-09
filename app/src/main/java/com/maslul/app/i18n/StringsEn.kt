@@ -552,4 +552,8 @@ internal object English : Strings() {
     // ---- The last way there today ------------------------------------------------------------
     override fun lastWayToday(time: String) = "The last way there today leaves at $time"
     override fun lastWayShabbat(time: String) = "The last way there before Shabbat leaves at $time"
+    override fun lastWayHome(time: String) = "The last way back home leaves at $time"
+    override fun lastWayHomeShabbat(time: String) = "The last way back home before Shabbat leaves at $time"
+    override val noWayHomeToday = "No way back home by bus or train today"
+    override val noWayHomeHint = "Tap to see the next ways home"
 }

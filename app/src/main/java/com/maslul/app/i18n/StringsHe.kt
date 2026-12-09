@@ -574,4 +574,8 @@ internal object Hebrew : Strings() {
     // ---- The last way there today ------------------------------------------------------------
     override fun lastWayToday(time: String) = "הדרך האחרונה לשם היום יוצאת ב־$time"
     override fun lastWayShabbat(time: String) = "הדרך האחרונה לשם לפני שבת יוצאת ב־$time"
+    override fun lastWayHome(time: String) = "הדרך האחרונה חזרה הביתה יוצאת ב־$time"
+    override fun lastWayHomeShabbat(time: String) = "הדרך האחרונה חזרה הביתה לפני שבת יוצאת ב־$time"
+    override val noWayHomeToday = "אין היום דרך חזרה הביתה באוטובוס או ברכבת"
+    override val noWayHomeHint = "הקישו כדי לראות את הדרכים הבאות הביתה"
 }

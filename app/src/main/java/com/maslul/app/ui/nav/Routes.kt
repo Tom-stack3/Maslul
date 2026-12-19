@@ -291,18 +291,22 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     /** Looks up other lines riding the same hops as the top options, then re-combines. */
     private suspend fun findAlternatives() {
         val modes = store.data.value.settings.modes
-        val legs = itineraries.take(8).flatMap { it.transitLegs }
-            .filter { it.from.stopId != null && it.to.stopId != null && (it.tripId == null || it.tripId != onBoardTripId) }
-            .distinctBy { TransitRepository.rideBucket(it) }
-            .filter { TransitRepository.rideBucket(it) !in rides }
-        if (legs.isEmpty()) return
-        val found = coroutineScope {
-            legs.map { l -> async { runCatching { TransitRepository.rideBucket(l) to repo.rideAlternatives(l, modes) }.getOrNull() } }
-                .awaitAll().filterNotNull()
+        // Twice at most: with the other buses known, options swap buses and fold together, and one from
+        // further down can move up into the top ones without its own buses looked up.
+        repeat(2) {
+            val legs = itineraries.take(8).flatMap { it.transitLegs }
+                .filter { it.from.stopId != null && it.to.stopId != null && (it.tripId == null || it.tripId != onBoardTripId) }
+                .distinctBy { TransitRepository.rideBucket(it) }
+                .filter { TransitRepository.rideBucket(it) !in rides }
+            if (legs.isEmpty()) return
+            val found = coroutineScope {
+                legs.map { l -> async { runCatching { TransitRepository.rideBucket(l) to repo.rideAlternatives(l, modes) }.getOrNull() } }
+                    .awaitAll().filterNotNull()
+            }
+            if (found.isEmpty()) return
+            found.forEach { (k, v) -> rides[k] = v }
+            itineraries = ranked(raw)
         }
-        if (found.isEmpty()) return
-        found.forEach { (k, v) -> rides[k] = v }
-        itineraries = ranked(raw)
     }
 
     /** For each top option's tight transfer, looks up the rides after it: the wait if it's missed. */

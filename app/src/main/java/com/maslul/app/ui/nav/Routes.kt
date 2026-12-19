@@ -255,8 +255,16 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     /** Folds options that differ only by line into one, then ranks and adds more lines found per ride. */
     private fun ranked(list: List<Itinerary>): List<Itinerary> {
         val arriveBy = timeMode == TimeMode.ARRIVE
-        val best = list.sortedBy { Ranking.score(it, arriveBy, walkMps, rail) }
         val now = Instant.now()
+        // A tight first connection: an earlier bus that makes it with time to spare, if there's one to catch
+        // (from now, or from the time asked to leave at).
+        val leaveFrom = if (arriveBy) now else maxOf(now, time?.toInstant()?.takeIf { timeMode != TimeMode.NOW } ?: now)
+        val safer = list.map { itin ->
+            val first = itin.firstTransit
+            val found = first?.let { rides[TransitRepository.rideBucket(it)] }
+            if (found == null || first.tripId != null && first.tripId == onBoardTripId) itin else Combine.safer(itin, found, leaveFrom, walkMps)
+        }
+        val best = safer.sortedBy { Ranking.score(it, arriveBy, walkMps, rail) }
         return Ranking.rank(Combine.merge(best), arriveBy, walkMps, rail).map { itin ->
             itin.legs.indices.fold(itin) { acc, i ->
                 val found = rides[TransitRepository.rideBucket(acc.legs[i])]

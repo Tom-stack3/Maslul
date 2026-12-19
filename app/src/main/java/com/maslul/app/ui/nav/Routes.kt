@@ -265,14 +265,14 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
             if (found == null || first.tripId != null && first.tripId == onBoardTripId) itin else Combine.safer(itin, found, leaveFrom, walkMps)
         }
         val best = safer.sortedBy { Ranking.score(it, arriveBy, walkMps, rail) }
-        return Ranking.rank(Combine.merge(best), arriveBy, walkMps, rail).map { itin ->
+        return Combine.fold(Ranking.rank(Combine.merge(best), arriveBy, walkMps, rail).map { itin ->
             itin.legs.indices.fold(itin) { acc, i ->
                 val found = rides[TransitRepository.rideBucket(acc.legs[i])]
                 // Already on board: there's no other bus to take for this part.
                 val ridden = acc.legs[i].tripId != null && acc.legs[i].tripId == onBoardTripId
                 if (found == null || !acc.legs[i].mode.isTransit || ridden) acc else Combine.addAlternatives(acc, i, found, now)
             }
-        }
+        })
     }
 
     /** Looks up other lines riding the same hops as the top options, then re-combines. */

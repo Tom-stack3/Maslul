@@ -357,5 +357,22 @@ object Combine {
         return itin.copy(start = legs.first().start, legs = legs)
     }
 
+    /**
+     * Drops an option that's one above it taken on another bus it already offers: the same rides
+     * between the same stops, each among that option's buses ([Leg.options]). [list] is best first.
+     */
+    fun fold(list: List<Itinerary>): List<Itinerary> {
+        val kept = ArrayList<Itinerary>()
+        for (x in list) if (kept.none { covers(it, x) }) kept += x
+        return kept
+    }
+
+    private fun covers(k: Itinerary, x: Itinerary): Boolean {
+        val tk = k.transitLegs
+        val tx = x.transitLegs
+        if (tk.isEmpty() || tk.size != tx.size) return false
+        return tk.indices.all { i -> sameRide(tk[i], tx[i]) && tk[i].options.any { sameTrip(it, tx[i]) } }
+    }
+
     private fun withLeg(itin: Itinerary, i: Int, leg: Leg) = itin.copy(legs = itin.legs.toMutableList().also { it[i] = leg })
 }

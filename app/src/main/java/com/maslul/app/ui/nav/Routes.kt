@@ -281,6 +281,14 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         })
     }
 
+    /** For tests: the options as the planner gave them, before they're combined and ranked. */
+    @get:androidx.annotation.VisibleForTesting
+    internal val plannerOptions: List<Itinerary> get() = raw
+
+    /** For tests: whether a search is still looking things up (other buses, the waits after a change, ...). */
+    @get:androidx.annotation.VisibleForTesting
+    internal val searching: Boolean get() = searchJob?.isActive == true
+
     /** For tests: other rides between the same stops, as [findAlternatives] finds them, then re-combines. */
     @androidx.annotation.VisibleForTesting
     internal fun foundRides(found: Map<String, List<Leg>>) {

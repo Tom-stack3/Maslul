@@ -159,8 +159,8 @@ object Traffic {
      */
     private val CITIES = listOf(GeoPoint(32.08, 34.83) to 40_000.0, GeoPoint(32.79, 35.02) to 15_000.0, GeoPoint(31.78, 35.20) to 15_000.0)
     /**
-     * Elsewhere, any day: Mitzpe Gvulot–Beer Sheva and Kiryat Shmona–Rosh Pina take 1.15–1.25× the
-     * night's at the peaks, less than the (mostly central) buses measure.
+     * Elsewhere, any day: Kiryat Shmona–Rosh Pina, Nahariya–Karmiel, Dimona–Arad and Mitzpe
+     * Gvulot–Beer Sheva take 1.15–1.25× the night's at the peaks, less than the (mostly central) buses measure.
      */
     private const val COUNTRY_STRETCH = 0.6
 

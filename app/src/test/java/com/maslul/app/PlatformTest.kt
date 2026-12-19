@@ -9,16 +9,21 @@ import org.junit.Test
 class PlatformTest {
     @Test
     fun readsPlatformFromStopDescription() {
-        // Real stop_desc values from Be'er Sheva central station.
+        // stop_desc values as the GTFS gives them, from central stations around the country.
         assertEquals("13", TransitousApi.platformOf("רחוב: יהושע חנקין עיר: באר שבע רציף: 13  קומה:"))
         assertEquals("7", TransitousApi.platformOf("רחוב:   עיר: באר שבע רציף: 7   קומה:"))
         assertEquals("3א", TransitousApi.platformOf("רחוב: הגדוד העברי עיר: תל אביב יפו רציף: 3א קומה: 6"))
+        assertEquals("24", TransitousApi.platformOf("רחוב: יפו עיר: ירושלים רציף: 24  קומה: 3"))
+        assertEquals("5", TransitousApi.platformOf("רחוב: דרך חיל הים עיר: חיפה רציף: 5  קומה:"))
+        assertEquals("2", TransitousApi.platformOf("רחוב: התמרים עיר: אילת רציף: 2  קומה:"))
+        assertEquals("11", TransitousApi.platformOf("רחוב: הבנים עיר: עפולה רציף: 11  קומה:"))
     }
 
     @Test
     fun noPlatformWhenEmpty() {
         assertNull(TransitousApi.platformOf("רחוב: יצחק בן צבי 2 עיר: באר שבע רציף:  קומה:"))
         assertNull(TransitousApi.platformOf("רחוב: יצחק בן צבי 2 עיר: באר שבע רציף:"))
+        assertNull(TransitousApi.platformOf("רחוב: הגעתון עיר: נהריה רציף:  קומה:"))
         assertNull(TransitousApi.platformOf(null))
     }
 
@@ -26,6 +31,7 @@ class PlatformTest {
     fun readsFloorButNotGroundLevel() {
         assertEquals("6", TransitousApi.floorOf("רחוב: הגדוד העברי עיר: תל אביב יפו רציף: 3 קומה: 6"))
         assertNull(TransitousApi.floorOf("רחוב: הרצל עיר: חולון רציף: 2 קומה: 0"))
+        assertEquals("3", TransitousApi.floorOf("רחוב: יפו עיר: ירושלים רציף: 24  קומה: 3"))
         assertNull(TransitousApi.floorOf("רחוב: יהושע חנקין עיר: באר שבע רציף: 13  קומה:"))
     }
 

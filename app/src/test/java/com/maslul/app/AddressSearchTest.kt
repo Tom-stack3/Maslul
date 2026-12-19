@@ -16,6 +16,11 @@ class AddressSearchTest {
         assertEquals("14", q.number)
         assertEquals("המגינים פתח תקווה", q.rest)
         assertEquals("14א", AddressSearch.parse("הרצל 14א, ראשון לציון").number)
+        assertEquals("22", AddressSearch.parse("הנביאים 22 חיפה").number)
+        assertEquals("שדרות ירושלים אשדוד", AddressSearch.parse("שדרות ירושלים 3, אשדוד").rest)
+        assertEquals("7", AddressSearch.parse("הגעתון 7 נהריה").number)
+        assertEquals("118", AddressSearch.parse("יפו 118 ירושלים").number)
+        assertNull(AddressSearch.parse("מלון ים סוף אילת").number)
         assertNull(AddressSearch.parse("עזריאלי").number)
         assertNull(AddressSearch.parse("480").number)
         assertEquals(AddressSearch.norm("פתח תקווה"), AddressSearch.norm("פתח-תקוה"))
@@ -49,5 +54,26 @@ class AddressSearchTest {
     @Test
     fun noMatchReturnsNull() {
         assertNull(AddressSearch.resolve(q, results.filter { it.subtitle != "פתח תקווה" || it.kind == PlaceKind.ADDRESS }))
+    }
+
+    @Test
+    fun findsTheStreetInOtherCitiesToo() {
+        // The same street name in several cities: the one in the query wins.
+        val haifa = AddressSearch.parse("הנביאים 22 חיפה")
+        val streets = listOf(
+            Place("הנביאים", 31.7840, 35.2190, "ירושלים", PlaceKind.POI),
+            Place("הנביאים", 32.8150, 34.9980, "חיפה", PlaceKind.POI),
+        )
+        val top = AddressSearch.resolve(haifa, streets)!!.first()
+        assertEquals("הנביאים 22", top.name)
+        assertEquals(32.8150, top.lat, 1e-6)
+
+        val nahariya = AddressSearch.parse("הגעתון 7 נהריה")
+        val exact = Place("הגעתון 7", 33.0060, 35.0950, "נהריה", PlaceKind.ADDRESS)
+        val other = Place("הגעתון 7", 32.9200, 35.3000, "כרמיאל", PlaceKind.ADDRESS)
+        assertEquals(exact, AddressSearch.resolve(nahariya, listOf(other, exact))!!.first())
+
+        val beersheba = AddressSearch.parse("רגר 40 באר שבע")
+        assertNull(AddressSearch.resolve(beersheba, listOf(Place("רגר", 31.25, 34.79, "אילת", PlaceKind.POI))))
     }
 }

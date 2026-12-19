@@ -2,7 +2,7 @@ package com.maslul.app.data
 import com.maslul.app.i18n.S
 
 /**
- * House-number queries ("המגינים 14 פתח תקווה"). OSM often lacks the exact number, and then
+ * House-number queries ("המגינים 14 פתח תקווה", "הנביאים 22 חיפה", "יפו 118 ירושלים"). OSM often lacks the exact number, and then
  * both geocoders return unrelated "… 14" addresses in other streets. We look for the exact
  * address, and otherwise fall back to the street itself, labelled as such.
  */

@@ -259,20 +259,33 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         // A tight first connection: an earlier bus that makes it with time to spare, if there's one to catch
         // (from now, or from the time asked to leave at).
         val leaveFrom = if (arriveBy) now else maxOf(now, time?.toInstant()?.takeIf { timeMode != TimeMode.NOW } ?: now)
+        // The rides found for a bus that was swapped, now also under the earlier bus's own time.
+        val moved = HashMap<String, List<Leg>>()
         val safer = list.map { itin ->
             val first = itin.firstTransit
             val found = first?.let { rides[TransitRepository.rideBucket(it)] }
-            if (found == null || first.tripId != null && first.tripId == onBoardTripId) itin else Combine.safer(itin, found, leaveFrom, walkMps)
+            if (found == null || first.tripId != null && first.tripId == onBoardTripId) itin
+            else Combine.safer(itin, found, leaveFrom, walkMps).also { out ->
+                if (out !== itin) out.firstTransit?.let { moved[TransitRepository.rideBucket(it)] = found }
+            }
         }
         val best = safer.sortedBy { Ranking.score(it, arriveBy, walkMps, rail) }
         return Combine.fold(Ranking.rank(Combine.merge(best), arriveBy, walkMps, rail).map { itin ->
             itin.legs.indices.fold(itin) { acc, i ->
-                val found = rides[TransitRepository.rideBucket(acc.legs[i])]
+                val bucket = TransitRepository.rideBucket(acc.legs[i])
+                val found = rides[bucket] ?: moved[bucket]
                 // Already on board: there's no other bus to take for this part.
                 val ridden = acc.legs[i].tripId != null && acc.legs[i].tripId == onBoardTripId
                 if (found == null || !acc.legs[i].mode.isTransit || ridden) acc else Combine.addAlternatives(acc, i, found, now)
             }
         })
+    }
+
+    /** For tests: other rides between the same stops, as [findAlternatives] finds them, then re-combines. */
+    @androidx.annotation.VisibleForTesting
+    internal fun foundRides(found: Map<String, List<Leg>>) {
+        rides.putAll(found)
+        itineraries = ranked(raw)
     }
 
     /** Looks up other lines riding the same hops as the top options, then re-combines. */

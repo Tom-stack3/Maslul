@@ -132,4 +132,70 @@ class ShuttleScheduleTest {
         assertEquals(listOf("two different stops"), missing(to = place("Office gate", 0.05)))
         assertEquals(emptyList<String>(), missing(to = place("Down the road", 0.3)))
     }
+
+    @Test
+    fun aShuttleLeavesByTheClockOnTheDayTheClocksChange() {
+        // Clocks go back an hour early on Sunday 2026-10-25: the 07:30 shuttle still leaves at 07:30.
+        assertEquals(listOf(local("2026-10-25T07:30"), local("2026-10-25T08:00")),
+            ShuttleSchedule.departures(shuttle, local("2026-10-25T00:00"), local("2026-10-25T09:00")))
+        // And forward an hour early on Friday 2027-03-26, for one that runs every day.
+        val daily = shuttle.copy(days = (1..7).toSet())
+        assertEquals(listOf(local("2027-03-26T07:30"), local("2027-03-26T08:00")),
+            ShuttleSchedule.departures(daily, local("2027-03-26T00:00"), local("2027-03-26T09:00")))
+    }
+
+    @Test
+    fun aLateShuttleGetsInAfterMidnight() {
+        val late = shuttle.copy(times = listOf(6 * 60, 23 * 60 + 50), rideMinutes = 25, days = (1..7).toSet())
+        val leg = ShuttleSchedule.leg(late, ShuttleSchedule.departures(late, local("2026-10-05T23:00"), local("2026-10-06T01:00")).single())
+        assertEquals(local("2026-10-06T00:15"), leg.end)
+        // The next one is first thing tomorrow.
+        assertEquals(listOf(local("2026-10-06T06:00")), ShuttleSchedule.ridesAfter(late, leg, 2).map { it.start })
+    }
+
+    @Test
+    fun noShuttleOverTheWeekendIsNoNextOne() {
+        // Thursday's last: the next is on Sunday, too far off to be the one to wait for.
+        val leg = ShuttleSchedule.leg(shuttle, local("2026-10-08T17:15"))
+        assertTrue(ShuttleSchedule.ridesAfter(shuttle, leg).isEmpty())
+        // One that was deleted has none either.
+        assertNull(ShuttleSchedule.ridesAfter(emptyList(), leg))
+        assertEquals(emptyList<Any>(), ShuttleSchedule.ridesAfter(listOf(shuttle), leg))
+    }
+
+    @Test
+    fun departuresAtTheEdgesOfTheWindowCount() {
+        val at = local("2026-10-05T08:00")
+        assertEquals(listOf(at), ShuttleSchedule.departures(shuttle, at, at))
+        assertTrue(ShuttleSchedule.departures(shuttle.copy(times = emptyList()), at, at.plusSeconds(86400)).isEmpty())
+        assertTrue(ShuttleSchedule.departures(shuttle.copy(days = emptySet()), at, at.plusSeconds(86400)).isEmpty())
+        // Only on the days it runs: Friday only, not on Saturday.
+        val friday = shuttle.copy(days = setOf(5))
+        assertTrue(ShuttleSchedule.departures(friday, local("2026-10-10T00:00"), local("2026-10-10T23:59")).isEmpty())
+        assertEquals(3, ShuttleSchedule.departures(friday, local("2026-10-09T00:00"), local("2026-10-09T23:59")).size)
+    }
+
+    @Test
+    fun timesFromMidnightToMidnight() {
+        assertEquals(listOf(0, 23 * 60 + 59), ShuttleSchedule.parseTimes("23:59\n0:00"))
+        assertEquals(listOf(5, 600), ShuttleSchedule.parseTimes("10.00;00:05"))
+        assertNull(ShuttleSchedule.parseTimes("7:5"))
+        assertNull(ShuttleSchedule.parseTimes("7"))
+        assertNull(ShuttleSchedule.parseTimes("12:60"))
+        assertEquals("00:05, 23:59", ShuttleSchedule.formatTimes(listOf(5, 23 * 60 + 59)))
+    }
+
+    @Test
+    fun theMostPromisingShuttlesAreTriedFirstAndOnlyAFew() {
+        val home = place("Home", 30.0)
+        val near = shuttle.copy(id = "near")
+        val further = shuttle.copy(id = "further", from = place("Office 2", -1.0))
+        val furthest = shuttle.copy(id = "furthest", from = place("Office 3", -2.0))
+        val farthest = shuttle.copy(id = "farthest", from = place("Office 4", -3.0))
+        val none = shuttle.copy(id = "none", times = emptyList())
+        val never = shuttle.copy(id = "never", days = emptySet())
+        val all = listOf(farthest, none, furthest, never, near, further)
+        assertEquals(listOf("near", "further", "furthest"), ShuttleSchedule.relevant(all, office.point, home.point).map { it.id })
+        assertEquals(listOf("near"), ShuttleSchedule.relevant(all, office.point, home.point, max = 1).map { it.id })
+    }
 }

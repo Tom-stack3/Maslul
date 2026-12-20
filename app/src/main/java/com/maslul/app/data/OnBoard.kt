@@ -29,8 +29,11 @@ data class BoardCandidate(
     val key get() = tripId ?: "${lineRef}|${vehicle?.journeyRef}|${vehicle?.originDeparture?.epochSecond}"
 }
 
-/** Where to pick up a trip you're already on: its next stop. */
-data class OnBoardStart(val trip: Leg, val nextIndex: Int, val next: StopCall)
+/**
+ * Where to pick up a trip you're already on: its next stop, and how late it's running ([delaySec],
+ * from its live vehicle; 0 when not tracked): you get off that much after the timetable says.
+ */
+data class OnBoardStart(val trip: Leg, val nextIndex: Int, val next: StopCall, val delaySec: Long = 0)
 
 /**
  * Working out which ride you're on from where you are: rides due around now at the stops
@@ -176,6 +179,13 @@ object OnBoard {
             alternatives = emptyList(),
         )
     }
+
+    /** How late a ride you're on runs, from its tracked [progress]: none when it isn't tracked or the report is old. */
+    fun delay(progress: TripTimeline.Progress?): Long =
+        progress?.takeIf { !it.stale }?.delaySec?.coerceIn(-MAX_EARLY_SEC, MAX_LATE_SEC) ?: 0L
+
+    private const val MAX_EARLY_SEC = 5 * 60L
+    private const val MAX_LATE_SEC = 90 * 60L
 
     /** Staying on for [ride], then [rest] from where it gets off, as one trip. */
     fun compose(ride: Leg, rest: Itinerary?): Itinerary {

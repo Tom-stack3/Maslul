@@ -253,4 +253,17 @@ class OnBoardTest {
         assertTrue(out.all { it.tripId == null && it.lineLabel == "125" && it.live })
         assertEquals(8000.0, out.first().distanceM, 50.0)
     }
+
+    @Test
+    fun aLateBusGetsYouOffLate() {
+        val c = calls(-3)
+        fun progress(delay: Long, stale: Boolean = false) = TripTimeline.Progress(vehicle(2.5), 2500.0, delay, 2, List(c.size) { null }, stale)
+        assertEquals(0L, OnBoard.delay(null))
+        assertEquals(21 * 60L, OnBoard.delay(progress(21 * 60L)))
+        // An old report says little about now.
+        assertEquals(0L, OnBoard.delay(progress(21 * 60L, stale = true)))
+        // A wild estimate is kept within reason.
+        assertEquals(90 * 60L, OnBoard.delay(progress(5 * 3600L)))
+        assertEquals(-5 * 60L, OnBoard.delay(progress(-20 * 60L)))
+    }
 }

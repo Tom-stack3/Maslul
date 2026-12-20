@@ -504,7 +504,8 @@ class TransitRepository(
                         if (k < 0) {
                             // Getting off at the next stop: there already, or to walk or change there.
                             if (toNext != null && ShuttleSchedule.isNear(next.point, req.to)) { found.add(listOf(OnBoard.compose(toNext, null))); return@withPermit }
-                            val arrive = next.scheduledArrival ?: next.scheduledDeparture ?: return@withPermit
+                            // When the bus really gets there: running late, a connection the timetable makes may be gone.
+                            val arrive = (next.scheduledArrival ?: next.scheduledDeparture ?: return@withPermit).plusSeconds(start.delaySec)
                             val r = onward(req.copy(fromStopId = next.stopId, time = arrive.plusSeconds(OnBoard.CHANGE_SEC)), count = 4)
                                 ?: return@withPermit
                             // The walk comes timed from the request: it sets off as you step off.
@@ -516,7 +517,7 @@ class TransitRepository(
                         }
                         val ride = OnBoard.ride(trip, calls, timeline, from, k, tripId)
                         if (ShuttleSchedule.isNear(calls[k].point, req.to)) { found.add(listOf(OnBoard.compose(ride, null))); return@withPermit }
-                        val r = onward(req.copy(from = calls[k].point, fromStopId = calls[k].stopId, time = ride.end.plusSeconds(60)))
+                        val r = onward(req.copy(from = calls[k].point, fromStopId = calls[k].stopId, time = ride.end.plusSeconds(start.delaySec + 60)))
                             ?: return@withPermit
                         val walk = r.walkOnly?.takeIf { it.durationSec <= req.maxWalkMinutes * 60L }
                         // Boarding this same trip again from a later stop is just staying on longer.
@@ -538,7 +539,7 @@ class TransitRepository(
         val origin = trip.from.scheduledTime ?: parsed?.originDeparture
         val progress = if (timeline != null && v != null && origin != null) timeline.estimate(v, origin, now) else null
         val i = OnBoard.nextStop(calls, timeline, here, progress, now)
-        return OnBoardStart(trip.copy(tripId = tripId), i, calls[i])
+        return OnBoardStart(trip.copy(tripId = tripId), i, calls[i], OnBoard.delay(progress))
     }
 
     suspend fun trip(tripId: String): Leg? {

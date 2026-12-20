@@ -161,7 +161,7 @@ object Combine {
         val prev = before.indexOfLast { it.mode.isTransit }
         // Hurrying speeds up walking, not a car ride.
         val walk = before.drop(prev + 1).sumOf { if (hurry && it.mode == TransitMode.WALK) (it.durationSec * HURRY_SHARE).toLong() else it.durationSec }
-        return (if (prev >= 0) maxOf(arrives(before[prev], liveOf(before[prev])), now) else now).plusSeconds(walk)
+        return (if (prev >= 0) maxOf(getsIn(before[prev], liveOf(before[prev])), now) else now).plusSeconds(walk)
     }
 
     /**
@@ -207,6 +207,13 @@ object Combine {
     /** When [option] reaches the boarding stop: live when tracked, else the timetable. */
     fun boards(option: Leg, call: LiveCall?): Instant =
         call?.takeIf { it.status == LiveStatus.LIVE }?.best ?: option.start
+
+    /**
+     * When a ride you're on gets you to where you get off: one that has passed where it's boarded (the
+     * bus you're riding) gets in as late as it's running; else as [arrives].
+     */
+    fun getsIn(ride: Leg, call: LiveCall?): Instant =
+        if (call?.status == LiveStatus.PASSED) call.alightExpected ?: ride.end.plusSeconds(call.delaySec) else arrives(ride, call)
 
     /** When [option] gets to the alighting stop, live when tracked. */
     fun arrives(option: Leg, call: LiveCall?): Instant {

@@ -575,4 +575,17 @@ class CombineTest {
         val offered = Combine.addAlternatives(first, 3, listOf(bus("2", "C", 5.4, "D", 9.0, 35, 53), bus("2", "C", 5.4, "D", 9.0, 50, 68)), at(0))
         assertEquals(listOf(offered), Combine.fold(listOf(offered, repeat)))
     }
+
+    @Test
+    fun onABusRunningLateTheNextRideIsOneYoullMake() {
+        // On line 1 (left at 13, due in at 29), 10 minutes late: in at 39, at C by 44. Line 2 at 35 is gone by then; at 50 isn't.
+        val planned = Combine.addAlternatives(viaB(13), 3, listOf(bus("2", "C", 5.4, "D", 9.0, 50, 68)), at(20))
+        val late = LiveCall(LiveStatus.PASSED, at(13), null, delaySec = 600)
+        val live = { l: Leg -> late.takeIf { l.rideKey == planned.legs[1].rideKey } }
+        assertEquals(at(44), Combine.reachBy(planned, 3, at(20), liveOf = live))
+        val picked = Combine.pickBest(planned, at(20), live, keep = setOf(1))
+        assertEquals(at(50), picked.legs[3].start)
+        // On time, the 35 stays.
+        assertSame(planned, Combine.pickBest(planned, at(20), { null }, keep = setOf(1)))
+    }
 }

@@ -172,6 +172,8 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     var refining by mutableStateOf(false)
         private set
     private var searchJob: kotlinx.coroutines.Job? = null
+    /** Loading earlier or later options. */
+    private var moreJob: kotlinx.coroutines.Job? = null
     var error by mutableStateOf<String?>(null)
     var errorKind by mutableStateOf<RouteError?>(null)
         private set
@@ -287,7 +289,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
 
     /** For tests: whether a search is still looking things up (other buses, the waits after a change, ...). */
     @get:androidx.annotation.VisibleForTesting
-    internal val searching: Boolean get() = searchJob?.isActive == true
+    internal val searching: Boolean get() = searchJob?.isActive == true || moreJob?.isActive == true
 
     /** For tests: other rides between the same stops, as [findAlternatives] finds them, then re-combines. */
     @androidx.annotation.VisibleForTesting
@@ -423,6 +425,8 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         past = null
         // A newer search replaces one still running (a lift's or on-board search can take a while).
         searchJob?.cancel()
+        moreJob?.cancel()
+        loadingMore = false
         refining = false
         searchJob = scope.launch {
             // New results start at the top: asked for the list's next layout, not waited for (a screen that
@@ -573,7 +577,9 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
 
     fun more(later: Boolean) {
         val cursor = (if (later) nextCursor else prevCursor) ?: return
-        scope.launch {
+        // One page at a time; a new search drops it (its options are for the trip asked before).
+        moreJob?.cancel()
+        moreJob = scope.launch {
             loadingMore = true
             runCatching { repo.plan(request(cursor)!!) }.onSuccess { r ->
                 val known = raw.map { it.id }.toSet()

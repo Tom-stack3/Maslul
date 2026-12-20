@@ -291,6 +291,10 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     @get:androidx.annotation.VisibleForTesting
     internal val searching: Boolean get() = searchJob?.isActive == true || moreJob?.isActive == true
 
+    /** For tests: on board, the trip being ridden and its next stop, as found for the search. */
+    @get:androidx.annotation.VisibleForTesting
+    internal val boarded: OnBoardStart? get() = boardStart
+
     /** For tests: other rides between the same stops, as [findAlternatives] finds them, then re-combines. */
     @androidx.annotation.VisibleForTesting
     internal fun foundRides(found: Map<String, List<Leg>>) {

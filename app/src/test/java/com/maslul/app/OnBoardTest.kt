@@ -255,6 +255,35 @@ class OnBoardTest {
     }
 
     @Test
+    fun pastTheLastStopTheLastStopIsNext() {
+        val c = calls(-10)
+        assertEquals(5, OnBoard.nextStop(c, timeline(c), p(5.6), null, now))
+        assertEquals(5, OnBoard.nextStop(c, timeline(c), p(4.99), null, now))
+    }
+
+    @Test
+    fun oneRowPerTripAtItsLikeliestStop() {
+        // The same trip listed at two stops around you: the one due nearer now (and nearer you).
+        val due = at(1)
+        val rows = OnBoard.fromDepartures(p(0.0), listOf(
+            0.6 to departure("t1", "5", at(-12), stopKm = 0.6),
+            0.1 to departure("t1", "5", due, stopKm = 0.1),
+        ), emptyMap(), now)
+        assertEquals(1, rows.size)
+        assertEquals(due, rows[0].stopTime)
+    }
+
+    @Test
+    fun lineNumbersAndNotLineNumbers() {
+        assertTrue(OnBoard.isLineNumber("5"))
+        assertTrue(OnBoard.isLineNumber("1א"))
+        assertFalse(OnBoard.isLineNumber(""))
+        assertFalse(OnBoard.isLineNumber("א"))
+        assertFalse(OnBoard.isLineNumber("Haifa 1"))
+        assertFalse(OnBoard.isLineNumber("1 "))
+    }
+
+    @Test
     fun aLateBusGetsYouOffLate() {
         val c = calls(-3)
         fun progress(delay: Long, stale: Boolean = false) = TripTimeline.Progress(vehicle(2.5), 2500.0, delay, 2, List(c.size) { null }, stale)

@@ -577,6 +577,60 @@ class CombineTest {
     }
 
     @Test
+    fun aLiftOrYourOwnShuttleLeavesWhenItDoes() {
+        val planned = viaB(13)
+        val lift = planned.copy(legs = planned.legs.toMutableList().also { it[1] = it[1].copy(fixed = true) })
+        assertSame(lift, Combine.safer(lift, listOf(firstBus(4)), at(0)))
+        val shuttle = planned.copy(legs = planned.legs.toMutableList().also { it[1] = it[1].copy(shuttleId = "own") })
+        assertSame(shuttle, Combine.safer(shuttle, listOf(firstBus(4)), at(0)))
+        // A driver dropping you at the first stop: the bus after can't be taken any sooner either.
+        val dropped = planned.copy(legs = planned.legs.toMutableList().also { it[0] = it[0].copy(mode = TransitMode.CAR, fixed = true) })
+        assertSame(dropped, Combine.safer(dropped, listOf(firstBus(4)), at(0)))
+    }
+
+    @Test
+    fun oneBusOrJustWalkingHasNoChangeToMake() {
+        val one = direct("1", 13, 29)
+        assertSame(one, Combine.safer(one, listOf(firstBus(4), bus("1", "A", 0.2, "B", 5.0, 8, 24)), at(0)))
+        val walking = itin("walk", walk(0.0, 0.2, 0, 3))
+        assertSame(walking, Combine.safer(walking, listOf(firstBus(4)), at(0)))
+        assertSame(walking, Combine.addAlternatives(walking, 0, listOf(firstBus(4)), at(0)))
+    }
+
+    @Test
+    fun noEarlierBusesFoundLeavesItAsPlanned() {
+        val planned = viaB(13)
+        assertSame(planned, Combine.safer(planned, emptyList(), at(0)))
+        // Only the planned bus itself, and later ones.
+        assertSame(planned, Combine.safer(planned, listOf(firstBus(13), firstBus(22)), at(0)))
+    }
+
+    @Test
+    fun aDifferentNumberOfRidesNeverFolds() {
+        val two = Combine.addAlternatives(viaB(13), 1, listOf(firstBus(4), firstBus(13)), at(0))
+        val one = itin("one", walk(0.0, 0.2, 9, 13), firstBus(13), walk(5.0, 9.2, 29, 70))
+        assertEquals(2, Combine.fold(listOf(two, one)).size)
+        assertEquals(2, Combine.fold(listOf(one, two)).size)
+    }
+
+    @Test
+    fun walkingOptionsArentFolded() {
+        val a = itin("a", walk(0.0, 0.2, 0, 3))
+        val b = itin("b", walk(0.0, 0.2, 5, 8))
+        assertEquals(listOf(a, b), Combine.fold(listOf(a, b)))
+        assertEquals(emptyList<Itinerary>(), Combine.fold(emptyList()))
+    }
+
+    @Test
+    fun saferThenFoldThenSaferAgainChangesNothing() {
+        // Running the whole thing twice (as the screen does when more buses come in) is the same as once.
+        val rides = listOf(firstBus(4), firstBus(8), firstBus(13))
+        val once = Combine.fold(listOf(viaB(13), viaB(8)).map { Combine.safer(it, rides, at(0)) })
+        val twice = Combine.fold(once.map { Combine.safer(it, rides, at(0)) })
+        assertEquals(once, twice)
+    }
+
+    @Test
     fun onABusRunningLateTheNextRideIsOneYoullMake() {
         // On line 1 (left at 13, due in at 29), 10 minutes late: in at 39, at C by 44. Line 2 at 35 is gone by then; at 50 isn't.
         val planned = Combine.addAlternatives(viaB(13), 3, listOf(bus("2", "C", 5.4, "D", 9.0, 50, 68)), at(20))

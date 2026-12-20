@@ -424,9 +424,10 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         searchJob?.cancel()
         refining = false
         searchJob = scope.launch {
-            // New results start at the top. On its own: scrolling waits for the list's first layout,
-            // and a screen that doesn't show this list (Simple Maslul) would hold up the search.
-            launch { listState.scrollToItem(0) }
+            // New results start at the top: asked for the list's next layout, not waited for (a screen that
+            // doesn't show this list, Simple Maslul, would hold up the search), nor scrolled from inside a
+            // layout that's under way, which a waiting scroll can resume into.
+            listState.requestScrollToItem(0)
             loading = true
             error = null
             errorKind = null
@@ -526,7 +527,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         error = null
         errorKind = null
         // Sooner options come in above the ones showing: bring them into view (after the new list is laid out).
-        if (atTop) scope.launch { delay(150); listState.scrollToItem(0) }
+        if (atTop) scope.launch { delay(150); listState.requestScrollToItem(0) }
     }
 
     /**
@@ -658,7 +659,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
                     itineraries = ranked(partial)
                     loading = false
                     // After the new list is laid out, which would otherwise keep the old first card in view.
-                    if (atTop) scope.launch { delay(150); listState.scrollToItem(0) }
+                    if (atTop) scope.launch { delay(150); listState.requestScrollToItem(0) }
                 }
             }
         } finally {

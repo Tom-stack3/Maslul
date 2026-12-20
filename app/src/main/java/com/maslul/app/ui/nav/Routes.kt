@@ -302,7 +302,8 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         // Twice at most: with the other buses known, options swap buses and fold together, and one from
         // further down can move up into the top ones without its own buses looked up.
         repeat(2) {
-            val legs = itineraries.take(8).flatMap { it.transitLegs }
+            // Every ride of the top ones; of the rest (a long list, paged on), the first bus, for a safer one.
+            val legs = (itineraries.take(8).flatMap { it.transitLegs } + itineraries.drop(8).mapNotNull { it.firstTransit })
                 .filter { it.from.stopId != null && it.to.stopId != null && (it.tripId == null || it.tripId != onBoardTripId) }
                 .distinctBy { TransitRepository.rideBucket(it) }
                 .filter { TransitRepository.rideBucket(it) !in rides }

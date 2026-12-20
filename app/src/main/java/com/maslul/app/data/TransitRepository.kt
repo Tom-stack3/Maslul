@@ -502,10 +502,15 @@ class TransitRepository(
                 async {
                     gate.withPermit {
                         if (k < 0) {
-                            // Getting off at the next stop to change there.
-                            val at = (next.scheduledArrival ?: next.scheduledDeparture ?: return@withPermit).plusSeconds(OnBoard.CHANGE_SEC)
-                            val r = onward(req.copy(fromStopId = next.stopId, time = at), count = 4) ?: return@withPermit
-                            found.add(r.itineraries.filter { it.transitLegs.none { l -> l.tripId == tripId } }.sortedBy(score).take(4)
+                            // Getting off at the next stop: there already, or to walk or change there.
+                            if (toNext != null && ShuttleSchedule.isNear(next.point, req.to)) { found.add(listOf(OnBoard.compose(toNext, null))); return@withPermit }
+                            val arrive = next.scheduledArrival ?: next.scheduledDeparture ?: return@withPermit
+                            val r = onward(req.copy(fromStopId = next.stopId, time = arrive.plusSeconds(OnBoard.CHANGE_SEC)), count = 4)
+                                ?: return@withPermit
+                            // The walk comes timed from the request: it sets off as you step off.
+                            val walk = r.walkOnly?.takeIf { it.durationSec <= req.maxWalkMinutes * 60L }
+                                ?.let { shifted(it, arrive.epochSecond - it.start.epochSecond) }
+                            found.add((r.itineraries.filter { it.transitLegs.none { l -> l.tripId == tripId } }.sortedBy(score).take(4) + listOfNotNull(walk))
                                 .map { c -> toNext?.let { OnBoard.compose(it, c) } ?: c })
                             return@withPermit
                         }

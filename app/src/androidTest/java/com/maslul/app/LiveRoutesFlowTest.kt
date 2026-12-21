@@ -99,6 +99,7 @@ class LiveRoutesFlowTest {
         val out = ArrayList<String>()
         Log.i("LiveRoutes", "$label: ${rows.size} options")
         rows.forEach { Log.i("LiveRoutes", "  ${describe(it)}") }
+        out += Repeats.find(rows).map { "$label: $it" }
         if (Combine.fold(rows).size != rows.size) {
             out += "$label: an option shown twice: " + rows.filter { x -> rows.any { k -> k !== x && Combine.fold(listOf(k, x)).size == 1 } }.map { describe(it) }
         }

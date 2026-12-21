@@ -111,6 +111,7 @@ class OnBoardFlowTest {
         rows.forEach { Log.i("OnBoard", "  ${describe(it)}") }
         if (rows.isEmpty()) out += "$label: no options (${model.error})"
         if (Combine.fold(rows).size != rows.size) out += "$label: an option shown twice"
+        out += Repeats.find(rows).map { "$label: $it" }
         val now = Instant.now()
         for (row in rows) {
             // The screen hides an option whose connection live data says is already gone.

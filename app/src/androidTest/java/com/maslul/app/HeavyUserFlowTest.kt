@@ -113,6 +113,7 @@ class HeavyUserFlowTest {
         if (rows.isEmpty() && model.walkOnly == null) out += "$label: no options (${model.error})"
         if (rows.map { it.id }.distinct().size != rows.size) out += "$label: the same option twice"
         if (Combine.fold(rows).size != rows.size) out += "$label: an option shown twice on another bus"
+        out += Repeats.find(rows).map { "$label: $it" }
         val repo = MaslulApp.instance.repo
         val modes = MaslulApp.instance.store.data.value.settings.modes
         for (row in rows) {

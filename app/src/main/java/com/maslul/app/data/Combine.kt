@@ -12,6 +12,8 @@ object Combine {
     private const val NEAR_M = 60.0
     /** Same-named stops closer than this are one stop area. */
     private const val AREA_M = 150.0
+    /** Stops this close are where the same way boards or gets off, as a rider sees it (the next platform, the stop across). */
+    private const val WAY_M = 200.0
     /** Alternatives must leave within this long after the option's own ride. */
     const val WINDOW_SEC = 25 * 60L
     /** A first ride may also be one that leaves up to this much earlier. */
@@ -380,25 +382,30 @@ object Combine {
     }
 
     /**
-     * [x] is the same way as [k] at another time: the same rides between the same stops, on the same
-     * lines after the first (any line between the same two stops for the first, as [merge] has it).
-     * Straight there, by the same mode; one that leaves later and still gets in sooner is quicker, a way of its own.
+     * [x] is the same way as [k] at another time, by the same mode first:
+     * - straight there: the same ride between the same stops (any line, as [merge] has it); one that
+     *   leaves later and still gets in sooner is quicker, a way of its own;
+     * - with changes: the same lines after the first (any line first), boarding and getting off
+     *   each within [WAY_M] of where [k] does.
      */
     private fun later(k: Itinerary, x: Itinerary): Boolean {
         val a = k.transitLegs
         val b = x.transitLegs
-        if (a.isEmpty() || a.size != b.size) return false
+        if (a.isEmpty() || a.size != b.size || a[0].mode != b[0].mode) return false
         if ((k.legs + x.legs).any { it.fixed || it.mode == TransitMode.CAR }) return false
-        if (!a.indices.all { sameRide(a[it], b[it]) } || a[0].options.any { sameTrip(it, b[0]) }) return false
-        return if (a.size == 1) a[0].mode == b[0].mode && !(b[0].start.isAfter(a[0].start) && x.end.isBefore(k.end))
-        else (1 until a.size).all { lineKey(a[it]) == lineKey(b[it]) }
+        if (a[0].options.any { sameTrip(it, b[0]) }) return false
+        if (a.size == 1) return sameRide(a[0], b[0]) && !(b[0].start.isAfter(a[0].start) && x.end.isBefore(k.end))
+        val near = { p: StopCall, q: StopCall -> sameStop(p, q) || GeoMath.distance(p.point, q.point) < WAY_M }
+        return a.indices.all { near(a[it].from, b[it].from) && near(a[it].to, b[it].to) } &&
+            (1 until a.size).all { lineKey(a[it]) == lineKey(b[it]) }
     }
 
     private fun withLater(k: Itinerary, x: Itinerary): Itinerary {
         val a = k.transitLegs
         val b = x.transitLegs
-        // Not making this one's change (a later run of the whole way): kept whole, as another run.
-        if (a.size > 1 && !(1 until a.size).all { sameTrip(a[it], b[it]) }) return k.copy(runs = k.runs + x.copy(runs = emptyList()) + x.runs)
+        // Not on this one's next buses, or not from its stops: kept whole, as another run, not a bus to switch to.
+        if (a.size > 1 && !(sameRide(a[0], b[0]) && (1 until a.size).all { sameTrip(a[it], b[it]) }))
+            return k.copy(runs = k.runs + x.copy(runs = emptyList()) + x.runs)
         val ride = b.first()
         val i = k.legs.indexOfFirst { it.mode.isTransit }
         val leg = k.legs[i]

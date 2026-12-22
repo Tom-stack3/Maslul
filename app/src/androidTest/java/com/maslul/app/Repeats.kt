@@ -30,15 +30,17 @@ object Repeats {
             val b = rows[j].transitLegs
             if (a.isEmpty() || a.size != b.size) continue
             // (Getting off the same bus at another stop is another way.)
+            // A shuttle and a bus to the same train are two ways.
+            val noShuttle = (rows[i].legs + rows[j].legs).none { it.fixed }
             if (a.indices.all { k -> a[k].tripId != null && a[k].tripId == b[k].tripId && stops(a[k], b[k]) }) {
                 out += "the same buses twice: options ${i + 1} and ${j + 1} (${a.joinToString(" > ") { hm(it) }})"
-            } else if (a.size == 1 && a[0].mode == b[0].mode && rows.none { it.legs.any { l -> l.fixed } } &&
+            } else if (a.size == 1 && a[0].mode == b[0].mode && noShuttle &&
                 (a[0].lineLabel == b[0].lineLabel && stops(a[0], b[0]) || sameIds(a[0], b[0])) &&
                 // One leaving later yet in sooner is quicker: a way of its own.
                 !(b[0].start.isAfter(a[0].start) && rows[j].end.isBefore(rows[i].end)) &&
                 !(a[0].start.isAfter(b[0].start) && rows[i].end.isBefore(rows[j].end))) {
                 out += "straight there from the same stop twice: options ${i + 1} (${hm(a[0])}) and ${j + 1} (${hm(b[0])})"
-            } else if (a.size > 1 && a.indices.all { k -> stops(a[k], b[k]) } &&
+            } else if (a.size > 1 && a[0].mode == b[0].mode && noShuttle && a.indices.all { k -> stops(a[k], b[k]) } &&
                 (1 until a.size).all { k -> a[k].mode == b[k].mode && a[k].lineLabel == b[k].lineLabel }) {
                 out += "the same lines between the same stops twice: options ${i + 1} (${a.joinToString(" > ") { hm(it) }}) and ${j + 1} (${b.joinToString(" > ") { hm(it) }})"
             }

@@ -687,4 +687,21 @@ class CombineTest {
             bus("3", "C", 5.4, "D", 9.0, 40, 58), walk(9.0, 9.2, 58, 62))
         assertEquals(2, Combine.fold(listOf(viaB(13), otherLine)).size)
     }
+
+    @Test
+    fun theSameLinesFromTheStopNextDoorAreTheSameWay() {
+        // Another first line from the stop across the road, off at the next stop down, the same line 2 later
+        // on, off at the platform beside D: the same way at another time, not a card of its own.
+        fun nextDoor(boardKm: Double, firstMode: TransitMode = TransitMode.BUS) = itin(
+            "4@25+2", walk(0.0, boardKm, 21, 25), bus("4", "A2", boardKm, "B2", 5.09, 25, 41, fromId = "sA2").copy(mode = firstMode),
+            walk(5.09, 5.4, 41, 46), bus("2", "C", 5.4, "D2", 9.12, 55, 73), walk(9.12, 9.2, 73, 76),
+        )
+        val folded = Combine.fold(listOf(viaB(13), nextDoor(0.25))).single()
+        assertEquals(listOf(at(13)), folded.transitLegs.first().options.map { it.start })
+        assertEquals(listOf(at(25)), folded.runs.map { it.firstTransit!!.start })
+        assertEquals(listOf(folded), Combine.fold(listOf(folded)))
+        // From a stop a few minutes' walk away, it's a way of its own; so is a train first.
+        assertEquals(2, Combine.fold(listOf(viaB(13), nextDoor(0.6))).size)
+        assertEquals(2, Combine.fold(listOf(viaB(13), nextDoor(0.25, TransitMode.TRAIN))).size)
+    }
 }

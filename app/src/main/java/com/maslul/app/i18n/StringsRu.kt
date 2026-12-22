@@ -75,6 +75,8 @@ internal object Russian : Strings() {
     override val droppedPin = "Метка на карте"
     override val onABus = "В автобусе?"
     override val howFar = "Как далеко?"
+    override val howFarDefault = "Тель-Авив"
+    override val howFarHint = "Карта всех остановок, до которых можно добраться за заданное время"
     override fun reachMinutes(minutes: Int) = "$minutes мин"
     override fun reachFrom(place: String) = "От: $place, выезд сейчас"
     override val reachFromHere = "Отсюда, выезд сейчас"

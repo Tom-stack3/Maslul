@@ -74,6 +74,8 @@ internal object Hebrew : Strings() {
     override val droppedPin = "נעץ במפה"
     override val onABus = "באוטובוס?"
     override val howFar = "כמה רחוק?"
+    override val howFarDefault = "תל אביב"
+    override val howFarHint = "מפה של כל התחנות שמגיעים אליהן בזמן נתון"
     override fun reachMinutes(minutes: Int) = "$minutes דק׳"
     override fun reachFrom(place: String) = "מ־$place, יוצאים עכשיו"
     override val reachFromHere = "ממקומך, יוצאים עכשיו"

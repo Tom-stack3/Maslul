@@ -66,6 +66,8 @@ internal object English : Strings() {
     override val droppedPin = "Dropped pin"
     override val onABus = "On a bus?"
     override val howFar = "How far?"
+    override val howFarDefault = "Tel Aviv"
+    override val howFarHint = "A map of every stop you reach in a given time"
     override fun reachMinutes(minutes: Int) = "$minutes min"
     override fun reachFrom(place: String) = "From $place, leaving now"
     override val reachFromHere = "From where you are, leaving now"

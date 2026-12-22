@@ -4,6 +4,9 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
@@ -43,13 +46,27 @@ class ReachFlowTest {
         return nav
     }
 
-    /** Opens "How far?" from the home map, and waits for the stops. */
+    /** Opens "How far?" from the advanced settings, and waits for the stops. */
     private fun open(): ReachModel {
-        rule.waitUntil(20_000) { exists("how_far") }
-        rule.onNodeWithTag("how_far").performClick()
+        rule.waitUntil(20_000) { exists("home_screen") }
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.waitUntil(10_000) { exists("how_far") }
+        rule.onNodeWithTag("how_far").performScrollTo().performClick()
         rule.waitUntil(20_000) { exists("reach_screen") }
         rule.waitUntil(60_000) { exists("reach_count") }
         return nav().current as ReachModel
+    }
+
+    @Test
+    fun notOnTheHomeScreenButInSettings() {
+        rule.waitUntil(20_000) { exists("home_screen") }
+        assertTrue("on the home screen", !exists("how_far"))
+        assertTrue(rule.onAllNodes(androidx.compose.ui.test.hasText("How far?")).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.waitUntil(10_000) { exists("how_far") }
+        rule.onNodeWithTag("how_far").performScrollTo()
+        rule.onNodeWithText("A map of every stop you reach in a given time").assertExists()
+        Shots.take("reach_in_settings")
     }
 
     @Test

@@ -66,6 +66,9 @@ abstract class Strings {
     abstract val onABus: String
     // How far you get in a given time (the reach map)
     abstract val howFar: String
+    abstract val howFarHint: String
+    /** Where "How far?" starts with no location and no home. */
+    abstract val howFarDefault: String
     abstract fun reachMinutes(minutes: Int): String
     abstract fun reachFrom(place: String): String
     abstract val reachFromHere: String

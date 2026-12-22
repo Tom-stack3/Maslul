@@ -357,6 +357,8 @@ internal object Russian : Strings() {
     override val ridesSettingHint = "Найти, где лучше выйти из машины и пересесть на автобус или поезд"
     override val onBoardSetting = "Уже в автобусе"
     override val onBoardSettingHint = "Проложить остаток пути от автобуса или поезда, в котором вы едете"
+    override val wayBackSetting = "Последний путь домой"
+    override val wayBackSettingHint = "В поездке вдали от дома — когда уходит последний автобус или поезд обратно"
     override val myShuttles = "Мои шаттлы"
     override val myShuttlesHint = "Развозки с работы или частные, с постоянным расписанием"
     override val liveTraffic = "Пробки в реальном времени (Google Maps)"
@@ -575,8 +577,7 @@ internal object Russian : Strings() {
     // ---- The last way there today ------------------------------------------------------------
     override fun lastWayToday(time: String) = "Последний вариант сегодня — выезд в $time"
     override fun lastWayShabbat(time: String) = "Последний вариант до шаббата — выезд в $time"
-    override fun lastWayHome(time: String) = "Последний путь обратно домой — в $time"
-    override fun lastWayHomeShabbat(time: String) = "Последний путь обратно домой до шаббата — в $time"
-    override val noWayHomeToday = "Сегодня домой автобусом или поездом уже не вернуться"
-    override val noWayHomeHint = "Нажмите, чтобы увидеть следующие пути домой"
+    override fun lastWayHome(time: String) = "Последний путь домой: $time"
+    override fun lastWayHomeShabbat(time: String) = "Последний путь домой до шаббата: $time"
+    override val noWayHomeToday = "Сегодня домой уже не вернуться"
 }

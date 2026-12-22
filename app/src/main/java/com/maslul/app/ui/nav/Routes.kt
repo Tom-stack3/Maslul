@@ -383,6 +383,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
 
     /** Into [wayBack]: when the last way back home from there leaves, or that none is left today. */
     private suspend fun findWayBack() {
+        if (!store.data.value.settings.wayBack) return
         val home = store.data.value.home ?: return
         val there = toPoint ?: return
         // Going home, or somewhere just round the corner from it: no way back to speak of.
@@ -1259,30 +1260,25 @@ private fun LastWayNote(last: Itinerary, onClick: () -> Unit) {
     }
 }
 
-/** When the last way back home from there leaves (or that none is left today); tapping shows the ways home then. */
+/** One short line: when the last way back home from there leaves (or that none is left today); tapping shows the ways home then. */
 @Composable
 private fun WayBackNote(back: LastWay.Back, onClick: () -> Unit) {
     val last = (back as? LastWay.Back.Last)?.way
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp).testTag("way_back"),
+            .padding(horizontal = 12.dp, vertical = 6.dp).testTag("way_back"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Home, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Column {
-            val title = when {
-                last == null -> S.noWayHomeToday
-                LastWay.beforeShabbat(last) -> S.lastWayHomeShabbat(Fmt.time(last.start))
-                else -> S.lastWayHome(Fmt.time(last.start))
-            }
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer)
-            Text(last?.let { (it.transitLegs.map { l -> rideName(l) } + S.arrive(Fmt.time(it.end))).joinToString(" · ") } ?: S.noWayHomeHint,
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.Rounded.Home, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        val title = when {
+            last == null -> S.noWayHomeToday
+            LastWay.beforeShabbat(last) -> S.lastWayHomeShabbat(Fmt.time(last.start))
+            else -> S.lastWayHome(Fmt.time(last.start))
         }
+        Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

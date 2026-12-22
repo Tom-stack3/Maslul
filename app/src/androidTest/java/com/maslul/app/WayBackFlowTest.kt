@@ -21,6 +21,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,7 +56,7 @@ class WayBackFlowTest {
     @Before
     fun setUp() {
         saved = store.data.value
-        store.updateSettings { it.copy(language = AppLanguage.EN, simpleMode = false) }
+        store.updateSettings { it.copy(language = AppLanguage.EN, simpleMode = false, wayBack = true) }
         store.setHome(home)
     }
 
@@ -116,6 +121,48 @@ class WayBackFlowTest {
         assertTrue("home at ${last.end.atZone(IsraelZone)}", !last.end.isAfter(LastWay.serviceEnd(last.start).plusSeconds(3600)))
         rule.onNodeWithTag("routes_list").performScrollToNode(hasTestTag("way_back"))
         Shots.take("way_back_evening")
+        // One short line, in every language, taking little of the screen.
+        for (lang in listOf(AppLanguage.EN, AppLanguage.HE, AppLanguage.RU)) {
+            store.updateSettings { it.copy(language = lang) }
+            rule.waitForIdle()
+            rule.onNodeWithTag("routes_list").performScrollToNode(hasTestTag("way_back"))
+            oneLine(lang.name)
+        }
+        Shots.take("way_back_ru")
+    }
+
+    /** The note's text is on one line and not cut short, and the note is no taller than a line needs. */
+    private fun oneLine(why: String) {
+        val node = rule.onNodeWithTag("way_back").fetchSemanticsNode()
+        val heightDp = node.boundsInRoot.height / rule.activity.resources.displayMetrics.density
+        assertTrue("$why: ${heightDp}dp tall", heightDp <= 40f)
+        val texts = rule.onAllNodes(androidx.compose.ui.test.hasAnyAncestor(hasTestTag("way_back")) and
+            androidx.compose.ui.test.hasText("", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+        texts.forEach { t ->
+            val layouts = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            t.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { null }?.action?.invoke(layouts)
+            layouts.forEach { l ->
+                assertEquals("$why: lines", 1, l.lineCount)
+                assertTrue("$why: cut short: ${l.layoutInput.text}", !l.isLineEllipsized(0))
+            }
+        }
+    }
+
+    @Test
+    fun offUnlessTurnedOnInSettings() {
+        assertTrue(!com.maslul.app.data.Settings().wayBack)
+        store.updateSettings { it.copy(wayBack = false) }
+        val (_, model) = routes(home, haifa, next(DayOfWeek.TUESDAY), LocalTime.of(18, 0))
+        settle(model)
+        assertNull(model.wayBack)
+        assertTrue(!exists("way_back"))
+        rule.runOnUiThread { model.nav.pop() }
+        // Turned on in the advanced settings.
+        rule.onNodeWithContentDescription("Settings").performClick()
+        assertTrue(!store.data.value.settings.wayBack)
+        rule.onNodeWithTag("way_back_switch").performScrollTo().performClick()
+        rule.waitUntil(5_000) { store.data.value.settings.wayBack }
+        rule.onNodeWithText("The last way home").assertIsDisplayed()
     }
 
     @Test

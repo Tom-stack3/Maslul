@@ -298,6 +298,8 @@ abstract class Strings {
     abstract val ridesSettingHint: String
     abstract val onBoardSetting: String
     abstract val onBoardSettingHint: String
+    abstract val wayBackSetting: String
+    abstract val wayBackSettingHint: String
     abstract val myShuttles: String
     abstract val myShuttlesHint: String
     abstract val liveTraffic: String
@@ -465,7 +467,6 @@ abstract class Strings {
     abstract fun lastWayHome(time: String): String
     abstract fun lastWayHomeShabbat(time: String): String
     abstract val noWayHomeToday: String
-    abstract val noWayHomeHint: String
 
     // ---- Data -------------------------------------------------------------------------------
     abstract val cableShort: String

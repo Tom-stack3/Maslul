@@ -335,6 +335,8 @@ internal object English : Strings() {
     override val ridesSettingHint = "Find the best place to be dropped off and go on by bus or train"
     override val onBoardSetting = "Already on a bus"
     override val onBoardSettingHint = "Plan the rest of the trip from the bus or train you're on"
+    override val wayBackSetting = "The last way home"
+    override val wayBackSettingHint = "On a trip away from home, when the last bus or train back leaves"
     override val myShuttles = "My shuttles"
     override val myShuttlesHint = "Company or private shuttles with a fixed timetable"
     override val liveTraffic = "Live traffic (Google Maps)"
@@ -552,8 +554,7 @@ internal object English : Strings() {
     // ---- The last way there today ------------------------------------------------------------
     override fun lastWayToday(time: String) = "The last way there today leaves at $time"
     override fun lastWayShabbat(time: String) = "The last way there before Shabbat leaves at $time"
-    override fun lastWayHome(time: String) = "The last way back home leaves at $time"
-    override fun lastWayHomeShabbat(time: String) = "The last way back home before Shabbat leaves at $time"
-    override val noWayHomeToday = "No way back home by bus or train today"
-    override val noWayHomeHint = "Tap to see the next ways home"
+    override fun lastWayHome(time: String) = "Last way home: $time"
+    override fun lastWayHomeShabbat(time: String) = "Last way home before Shabbat: $time"
+    override val noWayHomeToday = "No way home today"
 }

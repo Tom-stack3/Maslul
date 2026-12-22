@@ -32,7 +32,7 @@ data class BusWatch(
 
     companion object {
         /** The choices of how long before, in minutes. */
-        val LEADS = listOf(2, 5, 10)
+        val LEADS = listOf(2, 5, 10, 15)
         const val DEFAULT_LEAD = 5
         /** Only a bus this soon can be watched: a phone held awake for longer isn't worth it. */
         const val MAX_AHEAD_SEC = 90 * 60L
@@ -46,6 +46,12 @@ data class BusWatch(
         fun of(d: Departure, leadMin: Int) = BusWatch(
             tripId = d.tripId, stopId = d.stop.stopId ?: "", stopName = d.stop.name, line = d.lineLabel,
             mode = d.mode, headsign = d.headsign, leadMin = leadMin, scheduled = d.scheduled.epochSecond,
+        )
+
+        /** Boarding [leg] (a ride with a trip) where it sets off. */
+        fun of(leg: Leg, leadMin: Int) = BusWatch(
+            tripId = leg.tripId ?: "", stopId = leg.from.stopId ?: "", stopName = leg.from.name, line = leg.lineLabel,
+            mode = leg.mode, headsign = leg.headsign ?: "", leadMin = leadMin, scheduled = leg.start.epochSecond,
         )
 
         /** The leads that still make sense for a bus [eta] away: those it isn't already within, or the shortest. */

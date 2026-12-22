@@ -524,6 +524,7 @@ internal object Russian : Strings() {
     override val notifyMe = "Сообщить"
     override val stopWatching = "Не следить"
     override val watchingIt = "Сообщим, когда будет близко"
+    override fun watchingLead(minutes: Int) = "Сообщим за $minutes мин до прихода"
     override fun watchingBus(ride: String, stop: String) = "Следим: $ride, остановка $stop"
     override fun watchingBuses(count: Int) = "Следим за автобусами: $count"
     override val busWatchStarting = "Ищем его…"

@@ -55,6 +55,7 @@ class BusWatchTest {
 
     @Test
     fun onlyLeadsItIsntAlreadyWithin() {
+        assertEquals(listOf(2, 5, 10, 15), BusWatch.leadsFor(at(20.0), now))
         assertEquals(listOf(2, 5, 10), BusWatch.leadsFor(at(15.0), now))
         assertEquals(listOf(2, 5), BusWatch.leadsFor(at(8.0), now))
         assertEquals(listOf(2), BusWatch.leadsFor(at(3.0), now))

@@ -436,6 +436,7 @@ abstract class Strings {
     abstract val notifyMe: String
     abstract val stopWatching: String
     abstract val watchingIt: String
+    abstract fun watchingLead(minutes: Int): String
     abstract fun watchingBus(ride: String, stop: String): String
     abstract fun watchingBuses(count: Int): String
     abstract val busWatchStarting: String

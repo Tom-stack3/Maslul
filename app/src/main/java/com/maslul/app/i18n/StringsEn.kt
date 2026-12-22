@@ -500,6 +500,7 @@ internal object English : Strings() {
     override val notifyMe = "Notify me"
     override val stopWatching = "Stop watching"
     override val watchingIt = "We'll tell you when it's close"
+    override fun watchingLead(minutes: Int) = "We'll tell you $minutes min before it comes"
     override fun watchingBus(ride: String, stop: String) = "Watching $ride at $stop"
     override fun watchingBuses(count: Int) = "Watching $count buses"
     override val busWatchStarting = "Looking for it…"

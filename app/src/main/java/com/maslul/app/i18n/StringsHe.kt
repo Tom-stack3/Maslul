@@ -522,6 +522,7 @@ internal object Hebrew : Strings() {
     override val notifyMe = "הודיעו לי"
     override val stopWatching = "הפסקת מעקב"
     override val watchingIt = "נודיע לך כשהוא קרוב"
+    override fun watchingLead(minutes: Int) = "נודיע לך $minutes דק׳ לפני שהוא מגיע"
     override fun watchingBus(ride: String, stop: String) = "עוקבים אחרי $ride ב$stop"
     override fun watchingBuses(count: Int) = "עוקבים אחרי $count אוטובוסים"
     override val busWatchStarting = "מחפשים אותו…"

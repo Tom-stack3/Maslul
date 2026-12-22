@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import com.maslul.app.data.BoardEntry
 import com.maslul.app.data.Freshness
 import com.maslul.app.data.LiveStatus
+import com.maslul.app.data.TransitMode
 import com.maslul.app.data.Place
 import com.maslul.app.data.freshness
 import com.maslul.app.data.recordedAt
@@ -238,7 +239,8 @@ private fun Departures(model: StopModel, groups: List<BoardGroup>, now: Instant)
     val watched by BusWatches.all.collectAsState()
     model.watchDraft?.let { e ->
         val w = watched.firstOrNull { it.tripId == e.departure.tripId }
-        BusWatchDialog(e, now, watching = w != null,
+        val d = e.departure
+        BusWatchDialog(d.mode, d.lineLabel, d.headsign, e.live?.takeIf { it.status == LiveStatus.LIVE }?.best ?: d.scheduled, now, watching = w != null,
             onWatch = { model.watch(e, it) },
             onStop = { w?.let { BusWatches.stop(model.app, it.key) }; model.watchDraft = null },
             onClose = { model.watchDraft = null })
@@ -324,10 +326,11 @@ private fun BoardRow(g: BoardGroup, now: Instant, watched: Boolean, onTimeClick:
 
 /** "Tell me when it's close": how long before the bus gets here to say so. */
 @Composable
-private fun BusWatchDialog(e: BoardEntry, now: Instant, watching: Boolean, onWatch: (Int) -> Unit, onStop: () -> Unit, onClose: () -> Unit) {
+fun BusWatchDialog(
+    mode: TransitMode, line: String, headsign: String, eta: Instant, now: Instant, watching: Boolean,
+    onWatch: (Int) -> Unit, onStop: () -> Unit, onClose: () -> Unit,
+) {
     val ctx = LocalContext.current
-    val d = e.departure
-    val eta = e.live?.takeIf { it.status == LiveStatus.LIVE }?.best ?: d.scheduled
     val leads = BusWatch.leadsFor(eta, now)
     var lead by remember { mutableIntStateOf(if (BusWatch.DEFAULT_LEAD in leads) BusWatch.DEFAULT_LEAD else leads.last()) }
     val tooFar = eta.epochSecond - now.epochSecond > BusWatch.MAX_AHEAD_SEC
@@ -338,13 +341,16 @@ private fun BusWatchDialog(e: BoardEntry, now: Instant, watching: Boolean, onWat
         title = { Text(S.tellMeWhenClose) },
         text = {
             Column {
-                Text(S.busTo(rideName(d.mode, d.lineLabel), d.headsign), style = MaterialTheme.typography.titleSmall)
+                Text(S.busTo(rideName(mode, line), headsign), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(12.dp))
                 Text(S.howLongBefore, style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // All in one row: each takes an equal share of it.
+                Row(Modifier.fillMaxWidth().testTag("lead_row"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     leads.forEach { m ->
-                        FilterChip(selected = lead == m, onClick = { lead = m }, label = { Text(S.leadMinutes(m), maxLines = 1) },
-                            modifier = Modifier.testTag("lead_$m"))
+                        FilterChip(selected = lead == m, onClick = { lead = m },
+                            label = { Text(S.leadMinutes(m), maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()) },
+                            modifier = Modifier.weight(1f).testTag("lead_$m"))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -364,7 +370,7 @@ private fun BusWatchDialog(e: BoardEntry, now: Instant, watching: Boolean, onWat
         },
         dismissButton = {
             if (watching) TextButton(onClick = onStop, modifier = Modifier.testTag("watch_stop")) { Text(S.stopWatching) }
-            else TextButton(onClick = onClose) { Text(S.cancel) }
+            else TextButton(onClick = onClose, modifier = Modifier.testTag("watch_cancel")) { Text(S.cancel) }
         },
         modifier = Modifier.testTag("watch_dialog"),
     )

@@ -501,8 +501,9 @@ class CombineTest {
     fun theSameWayOnTheNextBusIsOneOption() {
         val now = direct("1", 4, 40)
         val next = direct("1", 13, 50)
-        // Before the next buses are known: both.
-        assertEquals(2, Combine.fold(listOf(now, next)).size)
+        // Before the next buses are known: still one, with the 13-minute bus as another time to catch.
+        val one = Combine.fold(listOf(now, next)).single()
+        assertEquals(listOf(at(4), at(13)), one.transitLegs.single().options.map { it.start })
         // Once the first offers the 13-minute bus as well: one.
         val offered = Combine.addAlternatives(now, 1, listOf(next.transitLegs.single()), at(0))
         assertEquals(listOf(offered), Combine.fold(listOf(offered, next)))
@@ -641,5 +642,49 @@ class CombineTest {
         assertEquals(at(50), picked.legs[3].start)
         // On time, the 35 stays.
         assertSame(planned, Combine.pickBest(planned, at(20), { null }, keep = setOf(1)))
+    }
+
+    @Test
+    fun aLaterBusStraightThereIsAnotherTimeOnTheSameOption() {
+        // Line 30 at 10, line 50 at 15 offered with it, and line 30 again at 30, 40 minutes later at 50.
+        val first = Combine.addAlternatives(direct("30", 10, 49), 1, listOf(bus("50", "A", 0.2, "B", 5.0, 15, 54)))
+        val again = direct("30", 30, 69)
+        val evenLater = direct("30", 50, 89)
+        val folded = Combine.fold(listOf(first, again, evenLater))
+        assertEquals(1, folded.size)
+        assertEquals(listOf(at(10), at(15), at(30), at(50)), folded.single().transitLegs.single().options.map { it.start })
+        // The same again changes nothing.
+        assertEquals(folded, Combine.fold(folded))
+        // From another stop, or with a change on the way, it's an option of its own.
+        val elsewhere = itin("x", walk(0.0, 0.5, 26, 30), bus("30", "E", 0.5, "B", 5.0, 30, 69), walk(5.0, 5.2, 69, 72))
+        assertEquals(2, Combine.fold(listOf(first, elsewhere)).size)
+        assertEquals(2, Combine.fold(listOf(first, viaB(30))).size)
+        // One that gets in sooner isn't folded under a slower one.
+        val slow = direct("30", 10, 60)
+        val quick = direct("30", 12, 50)
+        assertEquals(2, Combine.fold(listOf(slow, quick)).size)
+        // Arriving by a time, the later bus is first: the earlier one is another time on it.
+        val byTime = Combine.fold(listOf(again, first)).single()
+        assertEquals(listOf(at(10), at(15), at(30)), byTime.transitLegs.single().options.map { it.start })
+        // A train and a bus between the same stops are two ways.
+        val train = direct("30", 20, 40).let { it.copy(legs = it.legs.map { l -> if (l.mode.isTransit) l.copy(mode = TransitMode.TRAIN) else l }) }
+        assertEquals(2, Combine.fold(listOf(train, first)).size)
+    }
+
+    @Test
+    fun anEarlierFirstBusToTheSameConnectionIsAnotherTimeOnIt() {
+        // Line 1 at 13 or at 4, then the same line 2 at 35: one option, the 4 as another time for line 1.
+        val folded = Combine.fold(listOf(viaB(13), viaB(4))).single()
+        assertEquals(listOf(at(4), at(13)), folded.transitLegs.first().options.map { it.start })
+        assertEquals(at(35), folded.transitLegs.last().start)
+        // The same lines an hour later: still the same way, one card, the later first bus as another time.
+        val hourLater = Combine.fold(listOf(viaB(13), viaB(73, second = 95))).single()
+        // Kept whole as another run: the 73 doesn't make the 35, so it isn't a bus to switch to on this one.
+        assertEquals(listOf(at(13)), hourLater.transitLegs.first().options.map { it.start })
+        assertEquals(listOf(at(73)), hourLater.runs.map { it.firstTransit!!.start })
+        // Another line after the change is another way.
+        val otherLine = itin("other", walk(0.0, 0.2, 9, 13), firstBus(13), walk(5.0, 5.4, 29, 34),
+            bus("3", "C", 5.4, "D", 9.0, 40, 58), walk(9.0, 9.2, 58, 62))
+        assertEquals(2, Combine.fold(listOf(viaB(13), otherLine)).size)
     }
 }

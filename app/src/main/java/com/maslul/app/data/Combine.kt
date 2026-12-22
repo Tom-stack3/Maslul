@@ -370,8 +370,41 @@ object Combine {
      */
     fun fold(list: List<Itinerary>): List<Itinerary> {
         val kept = ArrayList<Itinerary>()
-        for (x in list) if (kept.none { covers(it, x) }) kept += x
+        for (x in list) {
+            if (kept.any { covers(it, x) }) continue
+            // A later bus straight there from the same stop: one more time to catch on that option, not one of its own.
+            val i = kept.indexOfFirst { later(it, x) }
+            if (i >= 0) kept[i] = withLater(kept[i], x) else kept += x
+        }
         return kept
+    }
+
+    /**
+     * [x] is the same way as [k] at another time: the same rides between the same stops, on the same
+     * lines after the first (any line between the same two stops for the first, as [merge] has it).
+     * Straight there, by the same mode; one that leaves later and still gets in sooner is quicker, a way of its own.
+     */
+    private fun later(k: Itinerary, x: Itinerary): Boolean {
+        val a = k.transitLegs
+        val b = x.transitLegs
+        if (a.isEmpty() || a.size != b.size) return false
+        if ((k.legs + x.legs).any { it.fixed || it.mode == TransitMode.CAR }) return false
+        if (!a.indices.all { sameRide(a[it], b[it]) } || a[0].options.any { sameTrip(it, b[0]) }) return false
+        return if (a.size == 1) a[0].mode == b[0].mode && !(b[0].start.isAfter(a[0].start) && x.end.isBefore(k.end))
+        else (1 until a.size).all { lineKey(a[it]) == lineKey(b[it]) }
+    }
+
+    private fun withLater(k: Itinerary, x: Itinerary): Itinerary {
+        val a = k.transitLegs
+        val b = x.transitLegs
+        // Not making this one's change (a later run of the whole way): kept whole, as another run.
+        if (a.size > 1 && !(1 until a.size).all { sameTrip(a[it], b[it]) }) return k.copy(runs = k.runs + x.copy(runs = emptyList()) + x.runs)
+        val ride = b.first()
+        val i = k.legs.indexOfFirst { it.mode.isTransit }
+        val leg = k.legs[i]
+        // With the other times it had: they're between the same stops too.
+        val more = ride.options.map { it.copy(alternatives = emptyList()) }.filter { o -> leg.options.none { sameTrip(it, o) } }
+        return withLeg(k, i, leg.copy(alternatives = leg.alternatives + more))
     }
 
     private fun covers(k: Itinerary, x: Itinerary): Boolean {

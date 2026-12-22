@@ -319,7 +319,9 @@ class TransitRepository(
         val departures = if (req.arriveBy) ShuttleSchedule.departures(s, t.minusSeconds(4 * 3600L), t.minusSeconds(ride)).reversed()
             else ShuttleSchedule.departures(s, t.plusSeconds(reachSec), t.plusSeconds(4 * 3600L))
         val out = ArrayList<Itinerary>()
-        for (dep in departures.take(2)) {
+        // The two soonest (or latest, to arrive by a time) that work out; the ones closest to the time
+        // can miss the connection at the other end, so a few more are tried.
+        for (dep in departures.take(5)) {
             val leg = ShuttleSchedule.leg(s, dep)
             val access = async { accessTo(req, s, dep) }
             val egress = async { egressFrom(req, s, leg.end, if (req.arriveBy) t else null) }

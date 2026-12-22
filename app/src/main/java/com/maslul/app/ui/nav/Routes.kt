@@ -579,18 +579,27 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         )
     }
 
+    private val pagesAtOnce = 4
+
     fun more(later: Boolean) {
-        val cursor = (if (later) nextCursor else prevCursor) ?: return
+        if ((if (later) nextCursor else prevCursor) == null) return
         // One page at a time; a new search drops it (its options are for the trip asked before).
         moreJob?.cancel()
         moreJob = scope.launch {
             loadingMore = true
-            runCatching { repo.plan(request(cursor)!!) }.onSuccess { r ->
+            // A page of the same ways at other times only adds times to the cards: go on to one with a
+            // way not shown yet (a few pages at most), so asking for more always shows more.
+            var pages = 0
+            while (pages++ < pagesAtOnce) {
+                val cursor = (if (later) nextCursor else prevCursor) ?: break
+                val shown = itineraries.size
+                val r = runCatching { repo.plan(request(cursor)!!) }.getOrNull() ?: break
                 val known = raw.map { it.id }.toSet()
                 val fresh = graced(raw + r.itineraries).filter { it.id !in known }
                 raw = if (later) raw + fresh else fresh + raw
                 itineraries = ranked(raw)
                 if (later) nextCursor = r.nextCursor else prevCursor = r.previousCursor
+                if (itineraries.size > shown) break
             }
             loadingMore = false
             refreshLive()
@@ -1076,7 +1085,11 @@ fun ItineraryCard(
             // Buses that can still be caught on each ride (other lines, the next ones, a late earlier one),
             // including a live one that's close enough to run for.
             val choices = itin.legs.withIndex().filter { it.value.mode.isTransit }
-                .associate { (i, l) -> l.rideKey to Combine.catchableOptions(itin, i, now, hurry = true, liveOf = liveOf).ifEmpty { listOf(l) } }
+                .associate { (i, l) ->
+                    // The first ride also lists when the same way goes again later (see [Itinerary.runs]).
+                    val runs = if (l === itin.firstTransit) itin.runs.mapNotNull { it.firstTransit }.filter { !it.start.isBefore(now) } else emptyList()
+                    l.rideKey to Combine.catchableOptions(itin, i, now, hurry = true, liveOf = liveOf).ifEmpty { listOf(l) } + runs
+                }
             val lineCount = { l: Leg -> choices[l.rideKey].orEmpty().distinctBy { Combine.lineKey(it) }.size }
             FlowRow(
                 verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -77,6 +77,7 @@ class LiveCardFlowTest {
         assertFalse(m.following)
         val shown = m.focusedBus(Instant.now())!!
         assertTrue(card(), card().contains("${shown.first.lineLabel} live location"))
+        Shots.take("live_card_route")
         // The next ride's own bus, when it's reporting.
         val now = Instant.now()
         val own = m.itinerary.legs.filter { it.mode.isTransit && it.end.isAfter(now) }
@@ -90,6 +91,8 @@ class LiveCardFlowTest {
             rule.waitUntil(5_000) { card().contains("${other.first.lineLabel} live location") }
             assertTrue(m.following)
             assertEquals(other.first.rideKey, m.focusedBus(Instant.now())!!.first.rideKey)
+            rule.waitForIdle()
+            Shots.take("live_card_tapped")
         }
     }
 
@@ -107,6 +110,7 @@ class LiveCardFlowTest {
         // Nothing tapped, and the card is there.
         rule.waitUntil(10_000) { card().contains("Updated") }
         assertNull(m.following)
+        Shots.take("live_card_line")
 
         val first = m.focusedVehicle()!!
         val other = m.vehicles.firstOrNull { it.mapId != first.mapId }

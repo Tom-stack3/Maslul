@@ -127,11 +127,15 @@ class LineModel(nav: AppNav, route: LineRoute) : ScreenModel(nav) {
     /** Map id of the vehicle whose live card shows, once one is tapped; else the one nearest you. */
     var focused by mutableStateOf<String?>(null)
 
-    /** The vehicle whose card shows: the one tapped while it's still reported, else the nearest to you, else the first. */
-    fun focusedVehicle(): LineVehicle? {
+    /**
+     * The vehicle whose card shows: the one tapped while it's still reported, else one still reporting
+     * before one that stopped, nearest to you first.
+     */
+    fun focusedVehicle(now: Instant = Instant.now()): LineVehicle? {
         vehicles.firstOrNull { it.mapId == focused }?.let { return it }
-        val here = location.last.value ?: return vehicles.firstOrNull()
-        return vehicles.minByOrNull { com.maslul.app.data.GeoMath.distance(here, it.vehicle.point) }
+        val here = location.last.value
+        return vehicles.minWithOrNull(compareBy<LineVehicle>({ it.progress.freshness(now) == Freshness.STALE },
+            { v -> here?.let { com.maslul.app.data.GeoMath.distance(it, v.vehicle.point) } ?: 0.0 }))
     }
 
     /** Shows [mapId]'s card and keeps the map on it. */
@@ -346,7 +350,7 @@ private fun LineMap(model: LineModel, d: LineDetail, color: Color, now: Instant,
             },
             fitPoints = stops,
             fitKey = "${d.route.gtfsRouteId}-$fitTag",
-            contentPadding = PaddingValues(top = if (model.vehicles.isNotEmpty()) 48.dp else 0.dp, bottom = bottomPadding),
+            contentPadding = PaddingValues(top = if (model.vehicles.isNotEmpty()) 72.dp else 0.dp, bottom = bottomPadding),
             focusVehicleId = followed?.mapId,
             onUserPan = { model.following = null },
             // Tapping a bus shows its card instead, and follows it.
@@ -354,7 +358,7 @@ private fun LineMap(model: LineModel, d: LineDetail, color: Color, now: Instant,
             compassModifier = Modifier.padding(top = 64.dp, end = 12.dp),
         )
         // When the shown bus last reported, always in view: tapping another bus shows its own.
-        val shown = model.focusedVehicle()
+        val shown = model.focusedVehicle(now)
         if (shown != null) {
             LiveLocationCard(
                 S.liveLocationOf(d.route.label) + (shown.ride?.let { " · " + S.leftAt(Fmt.time(it.departure)) } ?: ""),

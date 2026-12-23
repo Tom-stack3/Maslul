@@ -1,5 +1,7 @@
 package com.maslul.app.ui.nav
 
+import androidx.compose.material.icons.rounded.Home
+import com.maslul.app.data.GeoMath
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -211,6 +213,9 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     /** The last way there today, when it leaves soon (see [LastWay]). */
     var lastWay by mutableStateOf<Itinerary?>(null)
         private set
+    /** The way back home from there, going out in the afternoon or evening (see [LastWay.findBack]). */
+    var wayBack by mutableStateOf<LastWay.Back?>(null)
+        private set
     /** Whether there are earlier / later results to page to. */
     var canPage by mutableStateOf(false)
         private set
@@ -362,6 +367,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
 
     /** Into [lastWay]: when the last way there today leaves, leaving now or at a time (not with a lift or on board). */
     private suspend fun findLastWay() {
+        if (!store.data.value.settings.lastWay) return
         if (timeMode == TimeMode.ARRIVE || ride != null || onBoardTripId != null) return
         val req = request() ?: return
         val asked = req.time ?: Instant.now()
@@ -374,6 +380,34 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Into [wayBack]: when the last way back home from there leaves, or that none is left today. */
+    private suspend fun findWayBack() {
+        if (!store.data.value.settings.wayBack) return
+        val home = store.data.value.home ?: return
+        val there = toPoint ?: return
+        // Going home, or somewhere just round the corner from it: no way back to speak of.
+        if (GeoMath.distance(there, home.point) < HOME_NEAR_M) return
+        val req = request() ?: return
+        val arrive = itineraries.filter { it.firstTransit != null }.minOfOrNull { it.end } ?: return
+        val back = req.copy(from = there, to = home.point, fromStopId = null, toStopId = null, pageCursor = null,
+            maxPreTransitMinutes = null, preTransitModes = null, searchWindowSec = null)
+        wayBack = try {
+            LastWay.findBack(arrive) { t, arriveBy -> repo.plan(back.copy(time = t, arriveBy = arriveBy)).itineraries }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Ways home from there, leaving when the last one does (or, with none left today, the next ones). */
+    fun openWayBack() {
+        val home = store.data.value.home ?: return
+        val leave = (wayBack as? LastWay.Back.Last)?.way?.start
+            ?: itineraries.filter { it.firstTransit != null }.minOfOrNull { it.end } ?: return
+        nav.push(RoutesModel(nav, to, home).apply { setTime(TimeMode.DEPART, leave.atZone(IsraelZone)) })
     }
 
     /** The next ride if [t]'s connection is missed, if one is known. */
@@ -453,6 +487,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
             boardStart = null
             widerWalk = emptySet()
             lastWay = null
+            wayBack = null
             val boardTrip = onBoardTripId
             fromPoint = if (boardTrip != null) boardFrom(boardTrip) else resolve(from)
             toPoint = resolve(to)
@@ -502,6 +537,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
                 itineraries = ranked(raw)
             }
             launch { findLastWay() }
+            launch { findWayBack() }
             // Only rides far off: what's showing stays while a longer walk is looked into.
             if (errorKind == null && widerWalk.isEmpty()) widenWalk()
             refreshLive()
@@ -759,6 +795,11 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         val id = leg.tripId ?: return
         nav.push(TripModel(nav, id, boardStopId = leg.from.stopId, alightStopId = leg.to.stopId, focusVehicle = true))
     }
+
+    private companion object {
+        /** Closer than this to home is home: no way back to speak of. */
+        const val HOME_NEAR_M = 1_000.0
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -884,6 +925,9 @@ fun RoutesScreen(model: RoutesModel) {
                 // Once it has left (the screen left open), there's nothing to say.
                 model.lastWay?.takeIf { !it.start.isBefore(clock) }?.let { w ->
                     item(key = "last_way") { LastWayNote(w) { model.open(w) } }
+                }
+                model.wayBack?.takeIf { it !is LastWay.Back.Last || !it.way.start.isBefore(clock) }?.let { b ->
+                    item(key = "way_back") { WayBackNote(b, model::openWayBack) }
                 }
                 if (model.widerWalk.isNotEmpty()) item(key = "wider") {
                     WiderWalkNote(data.settings.maxWalkMinutes)
@@ -1214,6 +1258,28 @@ private fun LastWayNote(last: Itinerary, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+/** One short line: when the last way back home from there leaves (or that none is left today); tapping shows the ways home then. */
+@Composable
+private fun WayBackNote(back: LastWay.Back, onClick: () -> Unit) {
+    val last = (back as? LastWay.Back.Last)?.way
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp).clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp).testTag("way_back"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Home, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        val title = when {
+            last == null -> S.noWayHomeToday
+            LastWay.beforeShabbat(last) -> S.lastWayHomeShabbat(Fmt.time(last.start))
+            else -> S.lastWayHome(Fmt.time(last.start))
+        }
+        Text(title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

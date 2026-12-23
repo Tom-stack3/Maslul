@@ -4,7 +4,11 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,7 +21,9 @@ import com.maslul.app.ui.nav.RouteDetailModel
 import com.maslul.app.ui.nav.RoutesModel
 import com.maslul.app.ui.nav.TimeMode
 import com.maslul.app.ui.simple.SimpleRoutesModel
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +46,18 @@ class LastWayFlowTest {
 
     private val telAviv = Place("Last way test start", 32.0853, 34.7818)
     private val jerusalem = Place("Last way test end", 31.7890, 35.2030)
+
+    private val store get() = MaslulApp.instance.store
+    private lateinit var saved: com.maslul.app.data.Settings
+
+    @Before
+    fun setUp() {
+        saved = store.data.value.settings
+        store.updateSettings { it.copy(lastWay = true) }
+    }
+
+    @After
+    fun tearDown() = store.updateSettings { saved }
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
@@ -143,5 +161,21 @@ class LastWayFlowTest {
         rule.waitUntil(120_000) { exists("simple_last_way") }
         rule.onNodeWithTag("simple_last_way").assert(hasText("before Shabbat", substring = true))
         Shots.take("last_way_simple")
+    }
+
+    @Test
+    fun onUnlessTurnedOffInSettings() {
+        assertTrue(com.maslul.app.data.Settings().lastWay)
+        // Turned off in the advanced settings: no last way, nor a lookup for it.
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.onNodeWithText("The last way there").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("last_way_switch").performScrollTo().performClick()
+        rule.waitUntil(5_000) { !store.data.value.settings.lastWay }
+        val (_, model) = routesAt(next(DayOfWeek.FRIDAY), LocalTime.of(9, 0))
+        settled()
+        Thread.sleep(20_000)
+        rule.waitForIdle()
+        assertTrue(!exists("last_way"))
+        assertTrue(model.lastWay == null)
     }
 }

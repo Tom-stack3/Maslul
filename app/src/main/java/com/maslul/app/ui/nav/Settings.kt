@@ -208,6 +208,16 @@ fun SettingsScreen(model: SettingsModel) {
                 S.onBoardSettingHint,
                 s.onBoard, Modifier.testTag("on_board_switch"),
             ) { c -> model.store.updateSettings { it.copy(onBoard = c) } }
+            SettingSwitch(
+                S.lastWaySetting,
+                S.lastWaySettingHint,
+                s.lastWay, Modifier.testTag("last_way_switch"),
+            ) { c -> model.store.updateSettings { it.copy(lastWay = c) } }
+            SettingSwitch(
+                S.wayBackSetting,
+                S.wayBackSettingHint,
+                s.wayBack, Modifier.testTag("way_back_switch"),
+            ) { c -> model.store.updateSettings { it.copy(wayBack = c) } }
             PlaceRow(
                 S.myShuttles,
                 when (val n = data.shuttles.size) {

@@ -357,6 +357,10 @@ internal object Hebrew : Strings() {
     override val ridesSettingHint = "מציאת המקום הכי טוב לרדת מהרכב ולהמשיך באוטובוס או ברכבת"
     override val onBoardSetting = "כבר באוטובוס"
     override val onBoardSettingHint = "תכנון המשך הדרך מהאוטובוס או מהרכבת שאתם בהם"
+    override val lastWaySetting = "הדרך האחרונה לשם"
+    override val lastWaySettingHint = "מתי יוצאים האוטובוס או הרכבת האחרונים לשם, לפני הלילה או שבת"
+    override val wayBackSetting = "הדרך האחרונה הביתה"
+    override val wayBackSettingHint = "בנסיעה הרחק מהבית, מתי יוצאים האוטובוס או הרכבת האחרונים חזרה"
     override val myShuttles = "ההסעות שלי"
     override val myShuttlesHint = "הסעות של העבודה או פרטיות עם לוח זמנים קבוע"
     override val liveTraffic = "תנועה בזמן אמת (Google Maps)"
@@ -574,4 +578,7 @@ internal object Hebrew : Strings() {
     // ---- The last way there today ------------------------------------------------------------
     override fun lastWayToday(time: String) = "הדרך האחרונה לשם היום יוצאת ב־$time"
     override fun lastWayShabbat(time: String) = "הדרך האחרונה לשם לפני שבת יוצאת ב־$time"
+    override fun lastWayHome(time: String) = "הדרך האחרונה הביתה: $time"
+    override fun lastWayHomeShabbat(time: String) = "הדרך האחרונה הביתה לפני שבת: $time"
+    override val noWayHomeToday = "אין היום דרך הביתה"
 }

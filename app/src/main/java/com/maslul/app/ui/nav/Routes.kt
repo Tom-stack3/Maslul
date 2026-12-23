@@ -146,7 +146,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -467,7 +469,11 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
             val shuttleOptions: Deferred<List<Itinerary>>? = if (shuttles.isNotEmpty() && ride == null && boardTrip == null && shuttleReq != null) {
                 async { runCatching { repo.shuttleOptions(shuttleReq, shuttles) }.getOrDefault(emptyList()) }
             } else null
-            runCatching { planWithRail() }
+            val planned = runCatching { planWithRail() }
+            // Replaced by a newer search while it was asking: its answer, or its being stopped, isn't to be shown
+            // (a stopped one would otherwise say it couldn't load, over the newer one's options).
+            ensureActive()
+            planned
                 .onSuccess { r ->
                     val found = graced(r.itineraries + listOfNotNull(r.carOnly))
                     val ids = found.map { it.id }.toSet()
@@ -526,7 +532,8 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         if (ride != null || onBoardTripId != null || walkOnly != null) return
         val req = request() ?: return
         if (!WiderWalk.needed(raw, req.time ?: searchedAt, req.arriveBy, req.maxWalkMinutes)) return
-        val wide = runCatching { repo.plan(req.copy(maxWalkMinutes = WiderWalk.MINUTES)) }.getOrNull() ?: return
+        val wide = runCatching { repo.plan(req.copy(maxWalkMinutes = WiderWalk.MINUTES)) }
+            .also { currentCoroutineContext().ensureActive() }.getOrNull() ?: return
         val extra = WiderWalk.better(wide.itineraries, raw, req.arriveBy)
         if (extra.isEmpty()) return
         val atTop = loading || listState.firstVisibleItemIndex <= 1
@@ -593,7 +600,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
             while (pages++ < pagesAtOnce) {
                 val cursor = (if (later) nextCursor else prevCursor) ?: break
                 val shown = itineraries.size
-                val r = runCatching { repo.plan(request(cursor)!!) }.getOrNull() ?: break
+                val r = runCatching { repo.plan(request(cursor)!!) }.also { ensureActive() }.getOrNull() ?: break
                 val known = raw.map { it.id }.toSet()
                 val fresh = graced(raw + r.itineraries).filter { it.id !in known }
                 raw = if (later) raw + fresh else fresh + raw

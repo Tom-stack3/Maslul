@@ -135,6 +135,8 @@ data class Leg(
     val shuttleId: String? = null,
     /** Leaves at its own time (a driver heading somewhere), rather than to suit the ride after it. */
     val fixed: Boolean = false,
+    /** A train's own number ("409"), which Israel Railways gives in place of a line number. */
+    val trainNumber: String? = null,
 ) {
     val durationSec get() = end.epochSecond - start.epochSecond
     val combined get() = alternatives.isNotEmpty()
@@ -149,9 +151,18 @@ data class Leg(
                 TransitMode.CABLE_CAR -> S.cableShort
                 else -> "—"
             }
+    /**
+     * What the line badge says: a train's number where it has one, else [lineLabel]. Only the
+     * badge: in text and speech a train stays "the train", since "409" alone reads like a bus.
+     */
+    val badgeLabel: String get() = trainNumber ?: lineLabel
     /** GTFS route_id == SIRI LineRef. */
     val lineRef: String? get() = TripIds.lineRef(routeId)
 }
+
+/** The train number in a MOTIS [headsign], which Israel Railways sets to it ("409"); null for any other ride. */
+fun trainNumberOf(mode: TransitMode, headsign: String?): String? =
+    headsign?.trim()?.takeIf { mode == TransitMode.TRAIN && it.isNotEmpty() && it.length <= 5 && it.all(Char::isDigit) }
 
 @Serializable
 data class Itinerary(

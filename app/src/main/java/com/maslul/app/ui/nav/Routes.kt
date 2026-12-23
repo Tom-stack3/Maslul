@@ -1158,7 +1158,7 @@ fun ItineraryCard(
                     } else if (lineCount(leg) > 1) {
                         CombinedBadges(choices[leg.rideKey].orEmpty())
                     } else {
-                        LineBadge(leg.lineLabel, leg.mode, color = lineColor(leg))
+                        LineBadge(leg)
                     }
                     if (i < shown.lastIndex) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = x.subtle.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
@@ -1425,7 +1425,7 @@ fun CombinedBadges(rides: List<Leg>) {
         val lines = rides.distinctBy { it.lineLabel }
         lines.take(SHOWN_RIDES).forEachIndexed { i, o ->
             if (i > 0) Text(" / ", style = MaterialTheme.typography.labelMedium, color = LocalExtra.current.subtle)
-            LineBadge(o.lineLabel, o.mode, color = lineColor(o), showIcon = i == 0)
+            LineBadge(o, showIcon = i == 0)
         }
         if (lines.size > SHOWN_RIDES) {
             Text(" +${lines.size - SHOWN_RIDES}", style = MaterialTheme.typography.labelLarge, color = LocalExtra.current.subtle)
@@ -1475,7 +1475,7 @@ fun RideOptions(
                 val isLive = c?.status == LiveStatus.LIVE
                 val t = if (isLive) c!!.best else o.start
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LineBadge(o.lineLabel, o.mode, color = lineColor(o), showIcon = false)
+                    LineBadge(o, showIcon = false)
                     Spacer(Modifier.width(5.dp))
                     val f = c.freshness(now)
                     if (isLive) { LiveSignal(f); Spacer(Modifier.width(4.dp)) }

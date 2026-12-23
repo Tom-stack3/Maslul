@@ -13,6 +13,8 @@ import com.maslul.app.data.AppJson
 import com.maslul.app.data.cleanHeadsign
 import com.maslul.app.data.headsignOf
 import com.maslul.app.data.forTrip
+import com.maslul.app.data.trainNumberOf
+import com.maslul.app.i18n.S
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -107,6 +109,42 @@ class ParsingTest {
             "startTime":"2026-10-12T06:09:00Z","endTime":"2026-10-12T06:55:00Z","headsign":"726","tripTo":{"name":"הרצליה","lat":32.16,"lon":34.8},
             "routeShortName":"","routeType":2,"tripId":"t"}"""
         assertEquals("הרצליה", AppJson.decodeFromString(com.maslul.app.data.LegDto.serializer(), json).toDomain().headsign)
+    }
+
+    @Test
+    fun keepsATrainsNumberForItsBadge() {
+        val json = """{"mode":"REGIONAL_RAIL","from":{"name":"A","lat":31.7,"lon":35.2},"to":{"name":"B","lat":32.1,"lon":34.8},
+            "startTime":"2026-10-12T06:09:00Z","endTime":"2026-10-12T06:55:00Z","headsign":"726","tripTo":{"name":"הרצליה","lat":32.16,"lon":34.8},
+            "routeShortName":"","displayName":"A-A<->B-B","routeType":2,"tripId":"t"}"""
+        val leg = AppJson.decodeFromString(com.maslul.app.data.LegDto.serializer(), json).toDomain()
+        assertEquals("726", leg.trainNumber)
+        assertEquals("726", leg.badgeLabel)
+        // In words it is still "the train", not a bare number.
+        assertEquals(S.mode(TransitMode.TRAIN), leg.lineLabel)
+    }
+
+    @Test
+    fun aTrainWithoutANumberKeepsTheWordAndABusItsLine() {
+        val train = """{"mode":"REGIONAL_RAIL","from":{"name":"A","lat":31.7,"lon":35.2},"to":{"name":"B","lat":32.1,"lon":34.8},
+            "startTime":"2026-10-12T06:09:00Z","endTime":"2026-10-12T06:55:00Z","headsign":"B","routeShortName":"","tripId":"t"}"""
+        val t = AppJson.decodeFromString(com.maslul.app.data.LegDto.serializer(), train).toDomain()
+        assertNull(t.trainNumber)
+        assertEquals(S.mode(TransitMode.TRAIN), t.badgeLabel)
+        val bus = """{"mode":"BUS","from":{"name":"A","lat":31.7,"lon":35.2},"to":{"name":"B","lat":32.1,"lon":34.8},
+            "startTime":"2026-10-12T06:09:00Z","endTime":"2026-10-12T06:55:00Z","headsign":"40","routeShortName":"16","tripId":"t"}"""
+        val b = AppJson.decodeFromString(com.maslul.app.data.LegDto.serializer(), bus).toDomain()
+        assertNull(b.trainNumber)
+        assertEquals("16", b.badgeLabel)
+    }
+
+    @Test
+    fun readsTrainNumbersOnlyFromTrainHeadsigns() {
+        assertEquals("409", trainNumberOf(TransitMode.TRAIN, " 409 "))
+        assertNull(trainNumberOf(TransitMode.TRAIN, "B"))
+        assertNull(trainNumberOf(TransitMode.TRAIN, ""))
+        assertNull(trainNumberOf(TransitMode.TRAIN, null))
+        assertNull(trainNumberOf(TransitMode.BUS, "409"))
+        assertNull(trainNumberOf(TransitMode.LIGHT_RAIL, "3"))
     }
 
     @Test

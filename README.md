@@ -10,20 +10,17 @@ Get the latest APK from the [Releases](../../releases) page. A Play Store releas
 
 ## Features
 
-- Route planning, combining buses that ride the same stretch, with a pick of which bus to take
-- Live arrivals, color-coded by how fresh the data is (live / stale / timetable only)
-- Live bus locations on the map, updated automatically
-- Warns about tight transfers ("2 min to catch 143 after a 200 m walk") and says what happens if you miss it: the next bus and how much later you'd be
-- Line and stop screens, favorites, trip reminders
-- Long-press the app icon for Home, Work and your saved trips: the ways there now, in one tap
-- In English, Hebrew (right to left) or Russian: follows the phone, or pick one in Settings
-- Says when the last way there leaves, late at night and before Shabbat; going out, also when the last way back home leaves (or that none is left today)
-- Long-press a line on a stop's board: "tell me when it's close", 2, 5 or 10 minutes before the bus gets there (live where tracked)
-- On a long ride, "wake me before my stop": an alarm, even on silent, two stops or four minutes before you get off
-- Read out alerts on the way: when your bus comes and when to get off, aloud or in your headphones (English, Hebrew, Russian)
-- When nothing leaves soon nearby (late at night, on Shabbat), also looks for rides up to a 50-minute walk away instead of only offering tomorrow's first bus
-- Operator colors (Egged, Dan, Metropoline, …) and bus platform numbers at big stations
-- **Simple Maslul**: an optional mode with six big buttons and plain step-by-step directions, in English, Hebrew or Russian. Made for grandparents; turn it on in Settings
+- Route planning that picks a safer first bus when a change is tight
+- Warns about tight transfers ("2 min to catch 143 after a 200 m walk") and says what happens if you miss one
+- **Live bus locations** on the map, updated as they move
+- **Tell me when it's close:** a buzz 2–15 minutes before your bus reaches the stop
+- **Wake me before my stop:** an alarm as you near your stop on a long ride
+- **Read out alerts:** when your bus comes and when to get off, aloud or in your headphones
+- Shows when the last way there leaves, late at night and before Shabbat, and optionally the last way back home
+- Long-press the app icon for Home, Work and your saved trips
+- **Simple Maslul:** big buttons and plain directions, made for grandparents
+- In English, Hebrew or Russian
+- Line and stop screens, favorites, trip reminders, operator colors and platform numbers
 - [Advanced tools](docs/advanced-features.md) for trips a normal planner can't help with:
   - **Getting a ride (טרמפ):** someone's driving you part of the way. Tell Maslul where the driver is heading, or how far they'll take you, and it finds the best place to be dropped off to continue by bus or train
   - **Already on a bus:** pick the bus or train you're on and where you're going. Maslul tells you where to get off, and whether changing at the next stop is better

@@ -357,6 +357,8 @@ internal object Hebrew : Strings() {
     override val ridesSettingHint = "מציאת המקום הכי טוב לרדת מהרכב ולהמשיך באוטובוס או ברכבת"
     override val onBoardSetting = "כבר באוטובוס"
     override val onBoardSettingHint = "תכנון המשך הדרך מהאוטובוס או מהרכבת שאתם בהם"
+    override val lastWaySetting = "הדרך האחרונה לשם"
+    override val lastWaySettingHint = "מתי יוצאים האוטובוס או הרכבת האחרונים לשם, לפני הלילה או שבת"
     override val wayBackSetting = "הדרך האחרונה הביתה"
     override val wayBackSettingHint = "בנסיעה הרחק מהבית, מתי יוצאים האוטובוס או הרכבת האחרונים חזרה"
     override val myShuttles = "ההסעות שלי"

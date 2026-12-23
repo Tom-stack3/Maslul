@@ -357,6 +357,8 @@ internal object Russian : Strings() {
     override val ridesSettingHint = "Найти, где лучше выйти из машины и пересесть на автобус или поезд"
     override val onBoardSetting = "Уже в автобусе"
     override val onBoardSettingHint = "Проложить остаток пути от автобуса или поезда, в котором вы едете"
+    override val lastWaySetting = "Последний путь туда"
+    override val lastWaySettingHint = "Когда уходит последний автобус или поезд туда — до ночи или шаббата"
     override val wayBackSetting = "Последний путь домой"
     override val wayBackSettingHint = "В поездке вдали от дома — когда уходит последний автобус или поезд обратно"
     override val myShuttles = "Мои шаттлы"

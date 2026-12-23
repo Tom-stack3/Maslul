@@ -298,6 +298,8 @@ abstract class Strings {
     abstract val ridesSettingHint: String
     abstract val onBoardSetting: String
     abstract val onBoardSettingHint: String
+    abstract val lastWaySetting: String
+    abstract val lastWaySettingHint: String
     abstract val wayBackSetting: String
     abstract val wayBackSettingHint: String
     abstract val myShuttles: String

@@ -367,6 +367,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
 
     /** Into [lastWay]: when the last way there today leaves, leaving now or at a time (not with a lift or on board). */
     private suspend fun findLastWay() {
+        if (!store.data.value.settings.lastWay) return
         if (timeMode == TimeMode.ARRIVE || ride != null || onBoardTripId != null) return
         val req = request() ?: return
         val asked = req.time ?: Instant.now()

@@ -46,6 +46,8 @@ data class Settings(
     val rides: Boolean = true,
     /** Offers planning from the bus or train you're on. */
     val onBoard: Boolean = true,
+    /** Says when the last way there today leaves, before the night or Shabbat (see [LastWay.find]). */
+    val lastWay: Boolean = true,
     /** On a trip away from home, says when the last way back leaves (see [LastWay.findBack]). */
     val wayBack: Boolean = false,
     /** Simple Maslul: a few big buttons and plain directions instead of the full app. */

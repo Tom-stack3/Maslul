@@ -78,6 +78,12 @@ abstract class Strings {
     abstract val reachHint: String
     abstract val reachFinding: String
     abstract val reachFailed: String
+    // "Wake me before my stop", on a long ride
+    abstract val wakeMe: String
+    abstract val wakeMeHint: String
+    abstract val wakeUpTitle: String
+    abstract fun wakeUpText(stop: String): String
+    abstract val imAwake: String
     abstract val showPlaces: String
     abstract val expandMap: String
     abstract val myLocation: String

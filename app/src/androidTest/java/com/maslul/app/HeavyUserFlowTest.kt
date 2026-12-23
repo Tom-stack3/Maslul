@@ -122,7 +122,10 @@ class HeavyUserFlowTest {
             if (GeoMath.distance(a, from!!.point) > 1500) out += "$label: starts ${GeoMath.distance(a, from!!.point).toInt()} m from where asked: ${describe(row)}"
             if (GeoMath.distance(b, to!!.point) > 1500) out += "$label: ends ${GeoMath.distance(b, to!!.point).toInt()} m from where asked: ${describe(row)}"
             val first = row.firstTransit ?: continue
-            if (notBefore != null && first.start.isBefore(notBefore)) out += "$label: leaves before the time asked: ${describe(row)}"
+            // A bus running late leaves by its live time: one due earlier can still be caught.
+            var leaves = first.start
+            rule.runOnIdle { model.rideLive[first.rideKey]?.expected?.let { leaves = it } }
+            if (notBefore != null && leaves.isBefore(notBefore)) out += "$label: leaves before the time asked: ${describe(row)}"
             if (arriveBy != null && row.end.isAfter(arriveBy.plusSeconds(60))) out += "$label: gets in after the time asked: ${describe(row)}"
             if (Ranking.transfers(row, walkMps).firstOrNull()?.tight == true) {
                 val rides = kotlinx.coroutines.runBlocking { runCatching { repo.rideAlternatives(first, modes) }.getOrDefault(emptyList()) }

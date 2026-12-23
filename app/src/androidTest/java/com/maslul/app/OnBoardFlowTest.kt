@@ -127,7 +127,8 @@ class OnBoardFlowTest {
             if (off >= 0 && onto != null) {
                 val ready = expected.legs[off].end.plusSeconds(expected.legs.subList(off + 1, onto).sumOf { it.durationSec })
                 val boards = Combine.boards(expected.legs[onto], model.rideLive[expected.legs[onto].rideKey])
-                if (boards.isBefore(ready.minusSeconds(60))) out += "$label: the next ride leaves before you're off the bus and there: ${describe(expected)}"
+                // With the app's own leeway for catching a bus.
+                if (boards.isBefore(ready.minusSeconds(90))) out += "$label: the next ride leaves before you're off the bus and there: ${describe(expected)}"
             }
         }
     }
@@ -156,7 +157,9 @@ class OnBoardFlowTest {
             // Still at its first stop (it hasn't set off): walking there is getting off.
             val atFirst = m1.boarded?.nextIndex == 0
             if (next != null && m1.itineraries.none { r ->
-                    if (atFirst) r.transitLegs.isEmpty() else r.transitLegs.size == 1 && GeoMath.distance(r.transitLegs[0].to.point, next.point) < 100
+                    // There, or at a stop on after it that's nearer the place (it's off to one side of the stop).
+                    if (atFirst) r.transitLegs.isEmpty() else r.transitLegs.size == 1 && (GeoMath.distance(r.transitLegs[0].to.point, next.point) < 100 ||
+                        GeoMath.distance(r.transitLegs[0].to.point, by(next)) < GeoMath.distance(next.point, by(next)))
                 }) {
                 problems += "$name, by the next stop: no option gets off at ${next.name} and walks"
             }

@@ -9,7 +9,7 @@ import java.io.File
  * screen as it is to the app's files, under shots/ (pull them with adb). Otherwise it does nothing.
  */
 object Shots {
-    private val on get() = InstrumentationRegistry.getArguments().getString("shots") == "true"
+    val on get() = InstrumentationRegistry.getArguments().getString("shots") == "true"
 
     fun take(name: String) {
         if (!on) return

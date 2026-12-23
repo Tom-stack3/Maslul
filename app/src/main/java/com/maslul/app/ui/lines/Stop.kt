@@ -1,5 +1,22 @@
 package com.maslul.app.ui.lines
 
+import androidx.compose.foundation.layout.size
+import com.maslul.app.ui.nav.rideName
+import com.maslul.app.live.BusWatches
+import com.maslul.app.data.BusWatch
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.combinedClickable
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -60,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import com.maslul.app.data.BoardEntry
 import com.maslul.app.data.Freshness
 import com.maslul.app.data.LiveStatus
+import com.maslul.app.data.TransitMode
 import com.maslul.app.data.Place
 import com.maslul.app.data.freshness
 import com.maslul.app.data.recordedAt
@@ -108,6 +126,16 @@ class StopModel(nav: AppNav, val place: Place) : ScreenModel(nav) {
     fun open(e: BoardEntry, focusVehicle: Boolean = false) =
         nav.push(TripModel(nav, e.departure.tripId, boardStopId = place.stopId, focusVehicle = focusVehicle))
     fun toggleFavorite() = store.toggleFavoriteStop(place)
+
+    /** The departure whose "tell me when it's close" dialog is open. */
+    var watchDraft by mutableStateOf<BoardEntry?>(null)
+
+    fun watch(e: BoardEntry, leadMin: Int) {
+        // Followed on this board (a station's, not one platform's), under the name it's shown by.
+        val d = e.departure
+        BusWatches.start(app, BusWatch.of(d.copy(stop = d.stop.copy(stopId = place.stopId ?: d.stop.stopId, name = place.name)), leadMin))
+        watchDraft = null
+    }
     fun directions() = nav.push(RoutesModel(nav, CurrentLocation, place))
 }
 
@@ -207,6 +235,15 @@ private fun StopBody(model: StopModel, groups: List<BoardGroup>, now: Instant) {
 
 @Composable
 private fun Departures(model: StopModel, groups: List<BoardGroup>, now: Instant) {
+    val watched by BusWatches.all.collectAsState()
+    model.watchDraft?.let { e ->
+        val w = watched.firstOrNull { it.tripId == e.departure.tripId }
+        val d = e.departure
+        BusWatchDialog(d.mode, d.lineLabel, d.headsign, e.live?.takeIf { it.status == LiveStatus.LIVE }?.best ?: d.scheduled, now, watching = w != null,
+            onWatch = { model.watch(e, it) },
+            onStop = { w?.let { BusWatches.stop(model.app, it.key) }; model.watchDraft = null },
+            onClose = { model.watchDraft = null })
+    }
     Column(Modifier.fillMaxWidth()) {
         if (model.loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp)) else Spacer(Modifier.height(2.dp))
         when {
@@ -216,7 +253,9 @@ private fun Departures(model: StopModel, groups: List<BoardGroup>, now: Instant)
             groups.isEmpty() -> MessageBox(S.noUpcomingDepartures, body = S.noUpcomingDeparturesHint)
             else -> LazyColumn(Modifier.fillMaxWidth().testTag("stop_board"), contentPadding = PaddingValues(bottom = 96.dp)) {
                 items(groups, key = { it.key }) { g ->
-                    BoardRow(g, now, onTimeClick = { model.open(g.first, focusVehicle = true) }) { model.open(g.first) }
+                    BoardRow(g, now, watched = watched.any { it.tripId == g.first.departure.tripId },
+                        onTimeClick = { model.open(g.first, focusVehicle = true) },
+                        onLongClick = { model.watchDraft = g.first }) { model.open(g.first) }
                     Hairline(start = 20.dp)
                 }
                 item { Spacer(Modifier.navigationBarsPadding()) }
@@ -226,18 +265,26 @@ private fun Departures(model: StopModel, groups: List<BoardGroup>, now: Instant)
 }
 
 @Composable
-private fun BoardRow(g: BoardGroup, now: Instant, onTimeClick: () -> Unit, onClick: () -> Unit) {
+private fun BoardRow(g: BoardGroup, now: Instant, watched: Boolean, onTimeClick: () -> Unit, onLongClick: () -> Unit, onClick: () -> Unit) {
     val x = LocalExtra.current
     val d = g.first.departure
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = S.tellMeWhenClose)
+            .padding(horizontal = 20.dp, vertical = 12.dp).testTag("board_row:${d.tripId}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.widthIn(min = 64.dp)) { LineBadge(d.lineLabel, d.mode, color = lineColor(d)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(d.headsign, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(d.headsign, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (watched) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Rounded.NotificationsActive, S.watchingIt, tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp).testTag("watched_bell"))
+                }
+            }
             listOfNotNull(d.stop.platformLabel, d.agency).joinToString(" · ").takeIf { it.isNotBlank() }?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = x.subtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -274,4 +321,67 @@ private fun BoardRow(g: BoardGroup, now: Instant, onTimeClick: () -> Unit, onCli
             }
         }
     }
+}
+
+/** "Tell me when it's close": how long before the bus gets here to say so. */
+@Composable
+fun BusWatchDialog(
+    mode: TransitMode, line: String, headsign: String, eta: Instant, now: Instant, watching: Boolean,
+    onWatch: (Int) -> Unit, onStop: () -> Unit, onClose: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val leads = BusWatch.leadsFor(eta, now)
+    var lead by remember { mutableIntStateOf(if (BusWatch.DEFAULT_LEAD in leads) BusWatch.DEFAULT_LEAD else leads.last()) }
+    val tooFar = eta.epochSecond - now.epochSecond > BusWatch.MAX_AHEAD_SEC
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onWatch(lead) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        icon = { Icon(Icons.Rounded.NotificationsActive, null) },
+        title = { Text(S.tellMeWhenClose) },
+        text = {
+            Column {
+                Text(S.busTo(rideName(mode, line), headsign), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(12.dp))
+                Text(S.howLongBefore, style = MaterialTheme.typography.bodyMedium)
+                // All in one row: each takes an equal share of it.
+                Row(Modifier.fillMaxWidth().testTag("lead_row"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    leads.forEach { m ->
+                        // A chip's own side padding leaves "15 min" no room in a quarter of a dialog: a slimmer one.
+                        val on = lead == m
+                        androidx.compose.material3.Surface(
+                            selected = on, onClick = { lead = m },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                            color = if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                            border = if (on) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.weight(1f).height(32.dp).testTag("lead_$m"),
+                        ) {
+                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Text(S.leadMinutes(m), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge,
+                                    color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 2.dp))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(S.busWatchHint, style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.subtle)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !tooFar,
+                onClick = {
+                    val ask = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    if (ask) notifications.launch(Manifest.permission.POST_NOTIFICATIONS) else onWatch(lead)
+                },
+                modifier = Modifier.testTag("watch_confirm"),
+            ) { Text(S.notifyMe) }
+        },
+        dismissButton = {
+            if (watching) TextButton(onClick = onStop, modifier = Modifier.testTag("watch_stop")) { Text(S.stopWatching) }
+            else TextButton(onClick = onClose, modifier = Modifier.testTag("watch_cancel")) { Text(S.cancel) }
+        },
+        modifier = Modifier.testTag("watch_dialog"),
+    )
 }

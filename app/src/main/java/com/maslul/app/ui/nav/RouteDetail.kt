@@ -33,6 +33,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AlarmAdd
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
+import androidx.compose.material3.AssistChip
+import com.maslul.app.data.BusWatch
+import com.maslul.app.live.BusWatches
+import com.maslul.app.ui.lines.BusWatchDialog
 import androidx.compose.material.icons.rounded.AltRoute
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -713,6 +719,7 @@ private fun TransitSegment(model: RouteDetailModel, index: Int, leg: Leg, rail: 
         // On the bus already: "passed this stop, check the next one" isn't advice for you.
         if (leg.tripId == null || leg.tripId != model.from.tripId) {
             LiveStatusChip(live, leg, now, onClick = { model.following = legIndex })
+            WatchButton(leg, live, now, index)
         }
         if (model.lookingForRidesAfter(index)) {
             Text(S.missedChecking, style = MaterialTheme.typography.labelMedium,
@@ -749,6 +756,35 @@ private fun TransitSegment(model: RouteDetailModel, index: Int, leg: Leg, rail: 
             }
         }
     }
+}
+
+/** "Tell me when it's close" for a ride still to board: in plain sight, saying so once it's on. */
+@Composable
+private fun WatchButton(leg: Leg, live: LiveCall?, now: Instant, index: Int) {
+    val tripId = leg.tripId ?: return
+    if (leg.from.stopId == null || leg.shuttleId != null) return
+    val eta = live?.takeIf { it.status == LiveStatus.LIVE }?.expected ?: leg.start
+    // Gone, or too far off to watch.
+    if (eta.isBefore(now) || eta.epochSecond - now.epochSecond > BusWatch.MAX_AHEAD_SEC) return
+    val ctx = LocalContext.current
+    val watched by BusWatches.all.collectAsState()
+    val w = watched.firstOrNull { it.tripId == tripId }
+    var open by remember { mutableStateOf(false) }
+    if (open) {
+        BusWatchDialog(leg.mode, leg.lineLabel, leg.headsign ?: "", eta, now, watching = w != null,
+            onWatch = { m -> BusWatches.start(ctx, BusWatch.of(leg, m)); open = false },
+            onStop = { w?.let { BusWatches.stop(ctx, it.key) }; open = false },
+            onClose = { open = false })
+    }
+    AssistChip(
+        onClick = { open = true },
+        label = { Text(w?.let { S.watchingLead(it.leadMin) } ?: S.tellMeWhenClose, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = {
+            Icon(if (w != null) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone, null,
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        },
+        modifier = Modifier.padding(top = 6.dp).testTag("leg_watch:$index"),
+    )
 }
 
 /** "If you miss it: [143] 14:32 · +12 min  [5] 14:40 · +20 min" for a transfer: the next two rides. */

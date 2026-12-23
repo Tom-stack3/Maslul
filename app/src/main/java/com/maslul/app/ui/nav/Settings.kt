@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +85,7 @@ import com.maslul.app.ui.components.SectionHeader
 import com.maslul.app.ui.theme.LocalExtra
 import com.maslul.app.i18n.S
 import com.maslul.app.data.AppLanguage
+import com.maslul.app.data.Place
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -93,6 +95,20 @@ private const val SOURCE_URL = "https://github.com/Tom-stack3/Maslul"
 private const val GOOGLE_KEY_HELP_URL = "https://developers.google.com/maps/documentation/routes/get-api-key"
 
 class SettingsModel(nav: AppNav) : ScreenModel(nav) {
+    /** "How far?": from where you are, else from home, else the middle of Tel Aviv. */
+    fun howFar() {
+        scope.launch {
+            val here = location.current()
+            val data = store.data.value
+            val (from, at) = when {
+                here != null -> CurrentLocation to here
+                data.home != null -> data.home to data.home.point
+                else -> Place(S.howFarDefault, 32.0853, 34.7818).let { it to it.point }
+            }
+            nav.push(ReachModel(nav, from, at))
+        }
+    }
+
     var favoriteDraft by mutableStateOf<FavoriteDraft?>(null)
 
     fun addFavorite() {
@@ -228,6 +244,14 @@ fun SettingsScreen(model: SettingsModel) {
                 icon = Icons.Rounded.DirectionsBus,
                 iconTint = MaterialTheme.colorScheme.primary,
                 onClick = { model.nav.push(ShuttlesModel(model.nav)) },
+            )
+            PlaceRow(
+                S.howFar,
+                S.howFarHint,
+                icon = Icons.Rounded.Explore,
+                iconTint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("how_far"),
+                onClick = { model.howFar() },
             )
             val google by model.repo.googleStatus.collectAsState()
             GoogleTrafficSetting(s.googleMapsKey, google, onCheck = { model.scope.launch { model.repo.checkGoogle() } }) { key ->

@@ -74,6 +74,8 @@ import com.maslul.app.ui.nav.ShuttlesModel
 import com.maslul.app.ui.nav.ShuttlesScreen
 import com.maslul.app.ui.nav.PickOnMapModel
 import com.maslul.app.ui.nav.PickOnMapScreen
+import com.maslul.app.ui.nav.ReachModel
+import com.maslul.app.ui.nav.ReachScreen
 import com.maslul.app.ui.nav.RouteDetailModel
 import com.maslul.app.ui.nav.RouteDetailScreen
 import com.maslul.app.ui.nav.RoutesModel
@@ -257,6 +259,7 @@ private fun ScreenHost(screen: ScreenModel) {
         is NavHomeModel -> NavHomeScreen(screen)
         is SearchModel -> SearchScreen(screen)
         is PickOnMapModel -> PickOnMapScreen(screen)
+        is ReachModel -> ReachScreen(screen)
         is RoutesModel -> RoutesScreen(screen)
         is RouteDetailModel -> RouteDetailScreen(screen)
         is SettingsModel -> SettingsScreen(screen)

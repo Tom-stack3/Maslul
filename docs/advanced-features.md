@@ -47,6 +47,14 @@ A small **On a bus?** button appears on the map; the From field also offers **On
 
 Live directions (**Start**) work as usual from here: Maslul tells you when your stop is next.
 
+## How far?
+
+A map of every stop you can reach from where you are in 15, 30, 45 or 60 minutes, leaving now, each coloured by how long it takes. Open it from **Settings → Advanced → How far?**.
+
+- Tap a stop to see how long it takes and the ways there.
+- Long-press the map to start somewhere else.
+- Without your location, it starts from Home, or else from central Tel Aviv.
+
 ## Good to know
 
 - Rides and on-board plans try several places to get out, so they take a few seconds longer than a normal search. The first options show as soon as they're found, and a thin bar at the top shows more are on the way.

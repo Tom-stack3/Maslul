@@ -9,6 +9,10 @@ import android.os.VibrationEffect
 import android.os.Build
 import android.media.RingtoneManager
 import android.media.Ringtone
+import com.maslul.app.data.languageOrDefault
+import java.util.Locale
+import android.speech.tts.TextToSpeech
+import android.os.Bundle
 import android.media.AudioAttributes
 import android.app.Notification
 import android.app.PendingIntent
@@ -41,8 +45,14 @@ import com.maslul.app.i18n.S
 
 /** The trip being guided, shared with the UI (same process). */
 object ActiveTrip {
-    /** [wake]: an alarm before getting off a long ride ("wake me before my stop"). */
-    data class Session(val itinerary: Itinerary, val destination: String, val state: GuideState? = null, val wake: Boolean = false)
+    /** [wake]: an alarm before getting off a long ride ("wake me before my stop"); [speak]: the trip's alerts read out aloud. */
+    data class Session(
+        val itinerary: Itinerary,
+        val destination: String,
+        val state: GuideState? = null,
+        val wake: Boolean = false,
+        val speak: Boolean = false,
+    )
 
     internal val _session = MutableStateFlow<Session?>(null)
     val session: StateFlow<Session?> = _session.asStateFlow()
@@ -52,6 +62,12 @@ object ActiveTrip {
     /** The wake-up alarm is ringing. */
     internal val _ringing = MutableStateFlow(false)
     val ringing: StateFlow<Boolean> = _ringing.asStateFlow()
+
+    fun setSpeak(on: Boolean) = _session.update { it?.copy(speak = on) }
+
+    /** What was said aloud on this trip, the latest last (for the screen, and tests). */
+    internal val _spoken = MutableStateFlow<List<String>>(emptyList())
+    val spoken: StateFlow<List<String>> = _spoken.asStateFlow()
 }
 
 /**
@@ -106,7 +122,7 @@ class LiveTripService : LifecycleService() {
                 }
             }
             val state = guide.update(pos, now, live)
-            // As it is now: the wake-up switch may have changed since the trip started.
+            // As it is now: the switches may have changed since the trip started.
             val current = ActiveTrip._session.updateAndGet { s -> (s?.takeIf { it.itinerary.id == session.itinerary.id } ?: session).copy(state = state) }!!
             // Off the ride, or past the stop: the alarm has done its job. Switched off: quiet too.
             if (ringingLeg != null && (ringingLeg != state.legIndex || !current.wake)) quiet()
@@ -114,6 +130,10 @@ class LiveTripService : LifecycleService() {
             if (current.wake && WakeUp.worth(leg) && WakeUp.due(state.stopsLeft, state.alightAt, now) && fired.add("wake-${state.legIndex}")) {
                 wake(state.legIndex, leg)
             }
+            if (current.speak) {
+                Speech.say(said, state)?.let(::speak)
+                said = state
+            } else said = null
             NotificationManagerCompat.from(this).runCatching {
                 notify(NOTIF_ID, ongoing(state.title, state.text, state.progress))
             }
@@ -237,8 +257,38 @@ class LiveTripService : LifecycleService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) getSystemService(VibratorManager::class.java)?.defaultVibrator
         else @Suppress("DEPRECATION") getSystemService(Vibrator::class.java)
 
+    /** The state last read out from: what's said is what changed since (null: nothing yet, or read-out off). */
+    private var said: GuideState? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private val pending = ArrayList<String>()
+
+    /** Says [text] aloud, as navigation, lowering music meanwhile; the speech engine starts on first use. */
+    private fun speak(text: String) {
+        ActiveTrip._spoken.update { (it + text).takeLast(20) }
+        if (tts == null) tts = TextToSpeech(applicationContext) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                tts?.language = Locale.forLanguageTag(MaslulApp.instance.store.data.value.settings.languageOrDefault().code)
+                tts?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                pending.forEach { say(it) }
+            }
+            pending.clear()
+        }
+        if (ttsReady) say(text) else pending += text
+    }
+
+    private fun say(text: String) {
+        tts?.speak(text, TextToSpeech.QUEUE_ADD, Bundle().apply {
+            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, android.media.AudioManager.STREAM_MUSIC)
+        }, text.hashCode().toString())
+    }
+
     override fun onDestroy() {
         quiet()
+        tts?.shutdown()
+        tts = null
         super.onDestroy()
     }
 
@@ -280,8 +330,10 @@ class LiveTripService : LifecycleService() {
         }
 
         fun start(ctx: Context, itinerary: Itinerary, destination: String) {
-            // Another way on the same trip (from "other ways") keeps the wake-up as it was.
-            ActiveTrip._session.value = ActiveTrip.Session(itinerary, destination, wake = ActiveTrip.session.value?.wake == true)
+            // Another way on the same trip (from "other ways") keeps the switches as they were.
+            val before = ActiveTrip.session.value
+            if (before == null) ActiveTrip._spoken.value = emptyList()
+            ActiveTrip._session.value = ActiveTrip.Session(itinerary, destination, wake = before?.wake == true, speak = before?.speak == true)
             ContextCompat.startForegroundService(ctx, Intent(ctx, LiveTripService::class.java))
         }
 

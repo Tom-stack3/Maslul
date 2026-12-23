@@ -94,6 +94,11 @@ internal object Hebrew : Strings() {
     override val wakeUpTitle = "להתעורר: התחנה שלך מתקרבת"
     override fun wakeUpText(stop: String) = "לרדת ב$stop"
     override val imAwake = "אני ער/ה"
+    override val readOutAlerts = "הקראת התראות"
+    override val readOutAlertsHint = "אומר בקול, או באוזניות, מתי האוטובוס מגיע ומתי לרדת"
+    override fun sayGetOffNext(stop: String) = "לרדת בתחנה הבאה, $stop"
+    override fun sayGetOffNow(stop: String) = "לרדת עכשיו. $stop"
+    override fun sayBoardSoon(what: String) = what
     override val showPlaces = "הצגת מקומות"
     override val expandMap = "הגדלת המפה"
     override val myLocation = "המיקום שלי"

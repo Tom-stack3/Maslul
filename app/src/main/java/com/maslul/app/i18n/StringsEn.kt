@@ -86,6 +86,11 @@ internal object English : Strings() {
     override val wakeUpTitle = "Wake up: your stop is coming"
     override fun wakeUpText(stop: String) = "Get off at $stop"
     override val imAwake = "I'm awake"
+    override val readOutAlerts = "Read out alerts"
+    override val readOutAlertsHint = "Says aloud, or in your headphones, when your bus comes and when to get off"
+    override fun sayGetOffNext(stop: String) = "Get off at the next stop, $stop"
+    override fun sayGetOffNow(stop: String) = "Get off now. $stop"
+    override fun sayBoardSoon(what: String) = what
     override val showPlaces = "Show places"
     override val expandMap = "Expand map"
     override val myLocation = "My location"

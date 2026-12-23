@@ -27,6 +27,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import com.maslul.app.data.WakeUp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -166,5 +167,68 @@ class WakeFlowTest {
         assertTrue(ActiveTrip.session.value!!.wake)
         // This screen's way isn't the one on the go any more: its switch goes.
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("wake_me")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun switchedOffWhileRingingGoesQuiet() {
+        LiveTripService.start(ctx, ride(30, 3), "Home")
+        ActiveTrip.setWake(true)
+        assertTrue(poll(20_000) { ActiveTrip.ringing.value })
+        ActiveTrip.setWake(false)
+        assertTrue("still ringing", poll(15_000) { !ActiveTrip.ringing.value && wakeShown() == null })
+    }
+
+    @Test
+    fun swipingTheAlarmAwayIsAwakeToo() {
+        LiveTripService.start(ctx, ride(30, 3), "Home")
+        ActiveTrip.setWake(true)
+        assertTrue(poll(20_000) { wakeShown() != null })
+        wakeShown()!!.notification.deleteIntent.send()
+        assertTrue(poll(5_000) { !ActiveTrip.ringing.value && wakeShown() == null })
+        Thread.sleep(12_000)
+        assertFalse(ActiveTrip.ringing.value)
+    }
+
+    @Test
+    fun ringsAtMostAMinuteAndAHalf() {
+        LiveTripService.start(ctx, ride(30, 3), "Home")
+        ActiveTrip.setWake(true)
+        assertTrue(poll(20_000) { ActiveTrip.ringing.value })
+        Thread.sleep(60_000)
+        assertTrue(ActiveTrip.ringing.value)
+        assertTrue("rang past ${WakeUp.RING}", poll(40_000) { !ActiveTrip.ringing.value && wakeShown() == null })
+        // And not again on this ride.
+        Thread.sleep(12_000)
+        assertFalse(ActiveTrip.ringing.value)
+    }
+
+    @Test
+    fun anotherTripWhileRingingIsQuiet() {
+        LiveTripService.start(ctx, ride(30, 3), "Home")
+        ActiveTrip.setWake(true)
+        assertTrue(poll(20_000) { ActiveTrip.ringing.value })
+        LiveTripService.start(ctx, ride(5, 30), "Home")
+        assertTrue(poll(10_000) { !ActiveTrip.ringing.value && wakeShown() == null })
+        Thread.sleep(12_000)
+        assertFalse(ActiveTrip.ringing.value)
+    }
+
+    @Test
+    fun inHebrewAndRussian() {
+        for ((lang, texts) in listOf(
+            AppLanguage.HE to Triple("להתעורר: התחנה שלך מתקרבת", "לרדת בRamot", "אני ער/ה"),
+            AppLanguage.RU to Triple("Просыпайтесь: скоро ваша остановка", "Выходите: Ramot", "Я не сплю"),
+        )) {
+            MaslulApp.instance.store.updateSettings { it.copy(language = lang) }
+            LiveTripService.start(ctx, ride(30, 3), "Home")
+            ActiveTrip.setWake(true)
+            assertTrue("${lang.name}: never rang", poll(20_000) { wakeShown() != null })
+            val n = wakeShown()!!.notification
+            assertEquals(texts.first, n.extras.getString("android.title"))
+            assertEquals(texts.second, n.extras.getString("android.text"))
+            assertEquals(texts.third, n.actions.single().title.toString())
+            LiveTripService.stop(ctx)
+            assertTrue(poll(10_000) { ActiveTrip.session.value == null && wakeShown() == null })
+        }
     }
 }

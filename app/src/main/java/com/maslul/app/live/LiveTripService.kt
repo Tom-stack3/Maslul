@@ -79,6 +79,8 @@ class LiveTripService : LifecycleService() {
             this, NOTIF_ID, ongoing(S.startingLiveDirections, session.destination, 0f),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION,
         )
+        // A new trip, or another way: not ringing for the one before.
+        quiet()
         fired.clear()
         loop?.cancel()
         loop = lifecycleScope.launch { run(session) }
@@ -106,8 +108,8 @@ class LiveTripService : LifecycleService() {
             val state = guide.update(pos, now, live)
             // As it is now: the wake-up switch may have changed since the trip started.
             val current = ActiveTrip._session.updateAndGet { s -> (s?.takeIf { it.itinerary.id == session.itinerary.id } ?: session).copy(state = state) }!!
-            // Off the ride, or past the stop: the alarm has done its job.
-            if (ringingLeg != null && ringingLeg != state.legIndex) quiet()
+            // Off the ride, or past the stop: the alarm has done its job. Switched off: quiet too.
+            if (ringingLeg != null && (ringingLeg != state.legIndex || !current.wake)) quiet()
             val leg = session.itinerary.legs[state.legIndex]
             if (current.wake && WakeUp.worth(leg) && WakeUp.due(state.stopsLeft, state.alightAt, now) && fired.add("wake-${state.legIndex}")) {
                 wake(state.legIndex, leg)

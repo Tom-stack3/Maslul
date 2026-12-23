@@ -22,10 +22,10 @@ Get the latest APK from the [Releases](../../releases) page. A Play Store releas
 - In English, Hebrew or Russian
 - Line and stop screens, favorites, trip reminders, operator colors and platform numbers
 - [Advanced tools](docs/advanced-features.md) for trips a normal planner can't help with:
-  - **Getting a ride (טרמפ):** where to be dropped off to go on by bus or train
-  - **Already on a bus:** where to get off, and whether to change at the next stop
-  - **My shuttles:** shuttles that aren't in the public timetables, like a company bus
-  - **How far?** A map of every stop you can reach in 15–60 minutes
+  - **Getting a ride (טרמפ):** someone's driving you part of the way. Tell Maslul where the driver is heading, or how far they'll take you, and it finds the best place to be dropped off to continue by bus or train
+  - **Already on a bus:** pick the bus or train you're on and where you're going. Maslul tells you where to get off, and whether changing at the next stop is better
+  - **My shuttles:** add shuttles that aren't in the public timetables, like a company bus to the train station, and trips will use them alongside buses and trains
+  - **How far?:** a map of every stop you can reach from where you are in 15, 30, 45 or 60 minutes, coloured by time
 
 ## Data sources
 

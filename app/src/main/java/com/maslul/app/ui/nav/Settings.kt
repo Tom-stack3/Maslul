@@ -35,6 +35,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import com.maslul.app.data.Updates
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -110,6 +114,25 @@ class SettingsModel(nav: AppNav) : ScreenModel(nav) {
     }
 
     var favoriteDraft by mutableStateOf<FavoriteDraft?>(null)
+
+    /** Where "Update to the latest version" is at: shown under the button. */
+    enum class Update { IDLE, CHECKING, LATEST, DOWNLOADING, FAILED }
+    var update by mutableStateOf(Update.IDLE)
+    var updateVersion by mutableStateOf<String?>(null)
+
+    fun updateApp(context: Context) {
+        if (update == Update.CHECKING || update == Update.DOWNLOADING) return
+        update = Update.CHECKING
+        scope.launch {
+            val release = runCatching { Updates.latest() }.getOrNull()
+            update = when {
+                release == null -> Update.FAILED
+                !Updates.isNewer(release.version, BuildConfig.VERSION_NAME) -> Update.LATEST
+                else -> runCatching { Updates.download(context, release, "${S.appName} ${release.version}") }
+                    .fold({ updateVersion = release.version; Update.DOWNLOADING }, { Update.FAILED })
+            }
+        }
+    }
 
     fun addFavorite() {
         nav.push(
@@ -292,6 +315,29 @@ fun SettingsScreen(model: SettingsModel) {
                 Spacer(Modifier.width(8.dp))
                 Text(S.sourceCode)
             }
+            val context = LocalContext.current
+            TextButton(
+                onClick = { model.updateApp(context) },
+                enabled = model.update != SettingsModel.Update.CHECKING,
+                modifier = Modifier.padding(horizontal = 8.dp).testTag("update_app"),
+            ) {
+                Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(S.updateApp)
+            }
+            val updateNote = when (model.update) {
+                SettingsModel.Update.IDLE -> null
+                SettingsModel.Update.CHECKING -> S.updateChecking
+                SettingsModel.Update.LATEST -> S.updateLatest
+                SettingsModel.Update.DOWNLOADING -> S.updateDownloading(model.updateVersion.orEmpty())
+                SettingsModel.Update.FAILED -> S.updateFailed
+            }
+            if (updateNote != null) Text(
+                updateNote,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (model.update == SettingsModel.Update.FAILED) MaterialTheme.colorScheme.error else LocalExtra.current.subtle,
+                modifier = Modifier.padding(horizontal = 20.dp).testTag("update_note"),
+            )
             Text(
                 S.madeBy,
                 style = MaterialTheme.typography.bodySmall,

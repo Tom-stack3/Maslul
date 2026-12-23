@@ -84,6 +84,12 @@ abstract class Strings {
     abstract val wakeUpTitle: String
     abstract fun wakeUpText(stop: String): String
     abstract val imAwake: String
+    // Read out alerts, on the way
+    abstract val readOutAlerts: String
+    abstract val readOutAlertsHint: String
+    abstract fun sayGetOffNext(stop: String): String
+    abstract fun sayGetOffNow(stop: String): String
+    abstract fun sayBoardSoon(what: String): String
     abstract val showPlaces: String
     abstract val expandMap: String
     abstract val myLocation: String

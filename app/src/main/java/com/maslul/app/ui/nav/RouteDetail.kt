@@ -2,7 +2,9 @@ package com.maslul.app.ui.nav
 
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.maslul.app.data.WakeUp
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -536,24 +538,34 @@ private fun DetailHeader(
                 Icon(Icons.Rounded.Share, S.share, Modifier.size(18.dp))
             }
         }
-        // On the way, on a long ride: an alarm before getting off.
-        if (active && WakeUp.worth(itin)) {
+        // On the way: switches for the trip (an alarm on a long ride, the alerts read out aloud).
+        if (active && itin.legs.any { it.mode.isTransit }) {
             val session by ActiveTrip.session.collectAsState()
-            val wake = session?.wake == true
-            Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp))
-                    .clickable { ActiveTrip.setWake(!wake) }.padding(vertical = 6.dp).testTag("wake_me"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Rounded.Alarm, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(S.wakeMe, style = MaterialTheme.typography.bodyLarge)
-                    Text(S.wakeMeHint, style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.subtle)
-                }
-                Switch(checked = wake, onCheckedChange = { ActiveTrip.setWake(it) }, modifier = Modifier.testTag("wake_me_switch"))
+            if (WakeUp.worth(itin)) {
+                val wake = session?.wake == true
+                TripSwitch(Icons.Rounded.Alarm, S.wakeMe, S.wakeMeHint, wake, "wake_me") { ActiveTrip.setWake(it) }
             }
+            val speak = session?.speak == true
+            TripSwitch(Icons.Rounded.RecordVoiceOver, S.readOutAlerts, S.readOutAlertsHint, speak, "read_out") { ActiveTrip.setSpeak(it) }
         }
+    }
+}
+
+/** A switch for the trip on the go, under its buttons: tapping anywhere on the row flips it. Tagged [tag], its switch [tag]_switch. */
+@Composable
+private fun TripSwitch(icon: ImageVector, title: String, hint: String, on: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp))
+            .clickable { onChange(!on) }.padding(vertical = 6.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.subtle)
+        }
+        Switch(checked = on, onCheckedChange = onChange, modifier = Modifier.testTag("${tag}_switch"))
     }
 }
 

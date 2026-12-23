@@ -96,6 +96,11 @@ internal object Russian : Strings() {
     override val wakeUpTitle = "Просыпайтесь: скоро ваша остановка"
     override fun wakeUpText(stop: String) = "Выходите: $stop"
     override val imAwake = "Я не сплю"
+    override val readOutAlerts = "Озвучивать оповещения"
+    override val readOutAlertsHint = "Вслух или в наушниках: когда подходит автобус и когда выходить"
+    override fun sayGetOffNext(stop: String) = "Выходите на следующей остановке, $stop"
+    override fun sayGetOffNow(stop: String) = "Выходите сейчас. $stop"
+    override fun sayBoardSoon(what: String) = what
     override val showPlaces = "Показать места"
     override val expandMap = "Развернуть карту"
     override val myLocation = "Моё местоположение"

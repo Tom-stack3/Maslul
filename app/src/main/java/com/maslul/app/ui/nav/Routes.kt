@@ -637,12 +637,14 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         if (timeMode == TimeMode.NOW) {
             val liveOf = { l: Leg -> rideLive[l.rideKey] }
             val board = onBoardTripId
-            itineraries = Combine.distinctRides(itineraries.map { itin ->
+            // Each on the bus it picked, two can turn out the same way (one now on a later bus the other offers):
+            // folded again, so it shows once.
+            itineraries = Combine.fold(Combine.distinctRides(itineraries.map { itin ->
                 // The bus you're on is the one you're on, whatever else comes.
                 val keep = itin.legs.indices.filter { board != null && itin.legs[it].tripId == board }.toSet()
                 Combine.pickBest(itin, now, liveOf, keep)
             })
-                .sortedBy { Ranking.score(Combine.expected(it, board, liveOf), false, walkMps, rail) }
+                .sortedBy { Ranking.score(Combine.expected(it, board, liveOf), false, walkMps, rail) })
         }
         itineraries.forEach { itin -> itin.firstTransit?.let { rideLive[it.rideKey] }?.let { live[itin.id] = it } }
     }

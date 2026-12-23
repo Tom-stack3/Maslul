@@ -203,7 +203,11 @@ class TransitousApi(private val base: String = "https://api.transitous.org") {
          * rest away (HTTP 429), so a search's own lookups (other lines, a longer walk) would fail.
          */
         private val planGate = Semaphore(3)
-        private const val PLAN_RETRIES = 3
+        /**
+         * Tries again for about 20 s in all: a search stopped for a newer one (refreshing, swapping, changing
+         * options) is still being worked on there for a few seconds, and counts as one at a time till it's done.
+         */
+        private const val PLAN_RETRIES = 7
         private const val RETRY_DELAY_MS = 700L
 
         /** Rides up to this many times as long as walking there are still offered. */

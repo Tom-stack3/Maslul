@@ -5,6 +5,7 @@ import com.maslul.app.data.Itinerary
 import com.maslul.app.data.Leg
 import com.maslul.app.data.LiveCall
 import com.maslul.app.data.LiveStatus
+import com.maslul.app.data.Ranking
 import com.maslul.app.data.StopCall
 import com.maslul.app.data.TransitMode
 import org.junit.Assert.assertEquals
@@ -443,5 +444,264 @@ class CombineTest {
         // A bus that passed which you're not on says nothing about the trip.
         assertSame(itin, Combine.expected(itin) { passed })
         assertSame(itin, Combine.expected(itin, riding = "another") { passed })
+    }
+
+    // A 4-minute walk to A; line 1 from A to B, leaving at 4 or at 13; 400 m on to C; line 2 from C at 35.
+    private fun firstBus(start: Int) = bus("1", "A", 0.2, "B", 5.0, start, start + 16)
+    private fun viaB(first: Int, second: Int = 35) = itin(
+        "1@$first+2", walk(0.0, 0.2, first - 4, first), firstBus(first), walk(5.0, 5.4, first + 16, first + 21),
+        bus("2", "C", 5.4, "D", 9.0, second, second + 18), walk(9.0, 9.2, second + 18, second + 22),
+    )
+
+    @Test
+    fun aTightFirstConnectionTakesTheEarlierBus() {
+        val planned = viaB(13)
+        assertTrue(Ranking.riskiest(planned) != null)
+        val out = Combine.safer(planned, listOf(firstBus(4), firstBus(13)), notBefore = at(0))
+        assertEquals(at(4), out.firstTransit!!.start)
+        // The walk to it leaves now; the rest, and getting in, as planned.
+        assertEquals(at(0), out.start)
+        assertEquals(at(0), out.legs[0].start)
+        assertEquals(at(4), out.legs[0].end)
+        assertEquals(planned.end, out.end)
+        assertEquals(planned.legs.drop(2), out.legs.drop(2))
+        assertNull(Ranking.riskiest(out))
+        assertEquals(planned.id, out.id)
+    }
+
+    @Test
+    fun theLatestEarlierBusThatGivesTimeToSpare() {
+        // Each leaves time to change (a 200 m walk, then 15, 11 or 4½ minutes to spare): the latest, so the least waiting.
+        assertEquals(at(12), Combine.safer(viaB(13), listOf(firstBus(4), firstBus(8), firstBus(12)), at(0)).firstTransit!!.start)
+        // Half a minute sooner isn't time to spare: nothing better than as planned.
+        val half = firstBus(13).copy(start = at(13).minusSeconds(30), end = at(29).minusSeconds(30), tripId = "half")
+        assertEquals(at(13), Combine.safer(viaB(13), listOf(half), at(0)).firstTransit!!.start)
+    }
+
+    @Test
+    fun onlyABusThereIsTimeToCatch() {
+        // Two minutes from now, the 4-minute bus is a 4-minute walk away: gone.
+        val planned = viaB(13)
+        assertSame(planned, Combine.safer(planned, listOf(firstBus(4), firstBus(13)), at(2)))
+        // Nor one that leaves far sooner (rather a tight change than a 20-minute wait).
+        assertSame(planned, Combine.safer(planned, listOf(firstBus(-5)), at(-30)))
+    }
+
+    @Test
+    fun aComfortableConnectionStaysAsPlanned() {
+        val planned = viaB(13, second = 40)
+        assertNull(Ranking.riskiest(planned))
+        assertSame(planned, Combine.safer(planned, listOf(firstBus(4)), at(0)))
+        // Another line or stop isn't the same ride.
+        val other = bus("1", "Z", 0.9, "B", 5.0, 4, 20)
+        assertEquals(at(13), Combine.safer(viaB(13), listOf(other), at(0)).firstTransit!!.start)
+    }
+
+    @Test
+    fun theSameWayOnTheNextBusIsOneOption() {
+        val now = direct("1", 4, 40)
+        val next = direct("1", 13, 50)
+        // Before the next buses are known: still one, with the 13-minute bus as another time to catch.
+        val one = Combine.fold(listOf(now, next)).single()
+        assertEquals(listOf(at(4), at(13)), one.transitLegs.single().options.map { it.start })
+        // Once the first offers the 13-minute bus as well: one.
+        val offered = Combine.addAlternatives(now, 1, listOf(next.transitLegs.single()), at(0))
+        assertEquals(listOf(offered), Combine.fold(listOf(offered, next)))
+        // A different way stays.
+        assertEquals(2, Combine.fold(listOf(offered, viaB(13))).size)
+    }
+
+    @Test
+    fun anyLineBetweenTheSameStopsCanBeTheEarlierBus() {
+        // Line 3 between A and B in 9 minutes; line 1's earlier run, in 2, can't be caught after a 4-minute walk.
+        val three = bus("3", "A", 0.2, "B", 5.0, 9, 26)
+        val out = Combine.safer(viaB(13), listOf(firstBus(2), three, firstBus(13)), at(0))
+        assertEquals("3", out.firstTransit!!.lineLabel)
+        assertEquals(at(9), out.firstTransit!!.start)
+        assertNull(Ranking.riskiest(out))
+    }
+
+    @Test
+    fun ofManyRunsTheLatestThatLeavesTimeToSpare() {
+        // Lines 1 and 3 every few minutes. Line 3 at 12 leaves later than at 11 but is slower, getting to B too close
+        // to the change: line 3 at 11 is the latest that leaves time.
+        val runs = listOf(3, 6, 10, 13).map { firstBus(it) } +
+            listOf(5, 8, 11).map { bus("3", "A", 0.2, "B", 5.0, it, it + 16) } + bus("3", "A", 0.2, "B", 5.0, 12, 29)
+        val out = Combine.safer(viaB(13), runs, at(0))
+        assertEquals("3", out.firstTransit!!.lineLabel)
+        assertEquals(at(11), out.firstTransit!!.start)
+        assertNull(Ranking.riskiest(out))
+    }
+
+    @Test
+    fun twoChangesKeepEverythingAfterTheFirstBus() {
+        val planned = itin(
+            "three", walk(0.0, 0.2, 9, 13), firstBus(13), walk(5.0, 5.4, 29, 34),
+            bus("2", "C", 5.4, "D", 9.0, 35, 53), walk(9.0, 9.05, 53, 54), bus("4", "E", 9.05, "F", 14.0, 60, 72), walk(14.0, 14.2, 72, 75),
+        )
+        val out = Combine.safer(planned, listOf(firstBus(4), firstBus(13)), at(0))
+        assertEquals(at(4), out.firstTransit!!.start)
+        assertEquals(planned.legs.drop(2), out.legs.drop(2))
+        assertEquals(planned.end, out.end)
+    }
+
+    @Test
+    fun aTightSecondChangeIsNotTheFirstBusesToFix() {
+        // The first change has time; the second (D to E) hasn't. An earlier first bus wouldn't help, so none is taken.
+        val planned = itin(
+            "late", walk(0.0, 0.2, 2, 6), firstBus(6), walk(5.0, 5.4, 22, 27),
+            bus("2", "C", 5.4, "D", 9.0, 32, 50), walk(9.0, 9.05, 50, 51), bus("4", "E", 9.05, "F", 14.0, 51, 63),
+        )
+        assertSame(planned, Combine.safer(planned, listOf(firstBus(2), firstBus(6)), at(0)))
+    }
+
+    @Test
+    fun leavingLaterNoBusBeforeTheTimeAsked() {
+        // Asked to leave at 30: line 1 at 32 is gone by the time you've walked there, at 37 is right.
+        val planned = itin(
+            "later", walk(0.0, 0.2, 40, 44), firstBus(44), walk(5.0, 5.4, 60, 65),
+            bus("2", "C", 5.4, "D", 9.0, 66, 84), walk(9.0, 9.2, 84, 88),
+        )
+        val out = Combine.safer(planned, listOf(firstBus(32), firstBus(37), firstBus(44)), at(30))
+        assertEquals(at(37), out.firstTransit!!.start)
+        assertEquals(at(33), out.start)
+    }
+
+    @Test
+    fun aRepeatWithTheNextSecondBusFolds() {
+        // Line 1 at 4 then line 2 at 35, and the same line 1 then line 2's next run at 50: once the first offers both, one row.
+        val first = itin("a", walk(0.0, 0.2, 0, 4), firstBus(4), walk(5.0, 5.4, 20, 25), bus("2", "C", 5.4, "D", 9.0, 35, 53))
+        val repeat = itin("b", walk(0.0, 0.2, 0, 4), firstBus(4), walk(5.0, 5.4, 20, 25), bus("2", "C", 5.4, "D", 9.0, 50, 68))
+        assertEquals(2, Combine.fold(listOf(first, repeat)).size)
+        val offered = Combine.addAlternatives(first, 3, listOf(bus("2", "C", 5.4, "D", 9.0, 35, 53), bus("2", "C", 5.4, "D", 9.0, 50, 68)), at(0))
+        assertEquals(listOf(offered), Combine.fold(listOf(offered, repeat)))
+    }
+
+    @Test
+    fun aLiftOrYourOwnShuttleLeavesWhenItDoes() {
+        val planned = viaB(13)
+        val lift = planned.copy(legs = planned.legs.toMutableList().also { it[1] = it[1].copy(fixed = true) })
+        assertSame(lift, Combine.safer(lift, listOf(firstBus(4)), at(0)))
+        val shuttle = planned.copy(legs = planned.legs.toMutableList().also { it[1] = it[1].copy(shuttleId = "own") })
+        assertSame(shuttle, Combine.safer(shuttle, listOf(firstBus(4)), at(0)))
+        // A driver dropping you at the first stop: the bus after can't be taken any sooner either.
+        val dropped = planned.copy(legs = planned.legs.toMutableList().also { it[0] = it[0].copy(mode = TransitMode.CAR, fixed = true) })
+        assertSame(dropped, Combine.safer(dropped, listOf(firstBus(4)), at(0)))
+    }
+
+    @Test
+    fun oneBusOrJustWalkingHasNoChangeToMake() {
+        val one = direct("1", 13, 29)
+        assertSame(one, Combine.safer(one, listOf(firstBus(4), bus("1", "A", 0.2, "B", 5.0, 8, 24)), at(0)))
+        val walking = itin("walk", walk(0.0, 0.2, 0, 3))
+        assertSame(walking, Combine.safer(walking, listOf(firstBus(4)), at(0)))
+        assertSame(walking, Combine.addAlternatives(walking, 0, listOf(firstBus(4)), at(0)))
+    }
+
+    @Test
+    fun noEarlierBusesFoundLeavesItAsPlanned() {
+        val planned = viaB(13)
+        assertSame(planned, Combine.safer(planned, emptyList(), at(0)))
+        // Only the planned bus itself, and later ones.
+        assertSame(planned, Combine.safer(planned, listOf(firstBus(13), firstBus(22)), at(0)))
+    }
+
+    @Test
+    fun aDifferentNumberOfRidesNeverFolds() {
+        val two = Combine.addAlternatives(viaB(13), 1, listOf(firstBus(4), firstBus(13)), at(0))
+        val one = itin("one", walk(0.0, 0.2, 9, 13), firstBus(13), walk(5.0, 9.2, 29, 70))
+        assertEquals(2, Combine.fold(listOf(two, one)).size)
+        assertEquals(2, Combine.fold(listOf(one, two)).size)
+    }
+
+    @Test
+    fun walkingOptionsArentFolded() {
+        val a = itin("a", walk(0.0, 0.2, 0, 3))
+        val b = itin("b", walk(0.0, 0.2, 5, 8))
+        assertEquals(listOf(a, b), Combine.fold(listOf(a, b)))
+        assertEquals(emptyList<Itinerary>(), Combine.fold(emptyList()))
+    }
+
+    @Test
+    fun saferThenFoldThenSaferAgainChangesNothing() {
+        // Running the whole thing twice (as the screen does when more buses come in) is the same as once.
+        val rides = listOf(firstBus(4), firstBus(8), firstBus(13))
+        val once = Combine.fold(listOf(viaB(13), viaB(8)).map { Combine.safer(it, rides, at(0)) })
+        val twice = Combine.fold(once.map { Combine.safer(it, rides, at(0)) })
+        assertEquals(once, twice)
+    }
+
+    @Test
+    fun onABusRunningLateTheNextRideIsOneYoullMake() {
+        // On line 1 (left at 13, due in at 29), 10 minutes late: in at 39, at C by 44. Line 2 at 35 is gone by then; at 50 isn't.
+        val planned = Combine.addAlternatives(viaB(13), 3, listOf(bus("2", "C", 5.4, "D", 9.0, 50, 68)), at(20))
+        val late = LiveCall(LiveStatus.PASSED, at(13), null, delaySec = 600)
+        val live = { l: Leg -> late.takeIf { l.rideKey == planned.legs[1].rideKey } }
+        assertEquals(at(44), Combine.reachBy(planned, 3, at(20), liveOf = live))
+        val picked = Combine.pickBest(planned, at(20), live, keep = setOf(1))
+        assertEquals(at(50), picked.legs[3].start)
+        // On time, the 35 stays.
+        assertSame(planned, Combine.pickBest(planned, at(20), { null }, keep = setOf(1)))
+    }
+
+    @Test
+    fun aLaterBusStraightThereIsAnotherTimeOnTheSameOption() {
+        // Line 30 at 10, line 50 at 15 offered with it, and line 30 again at 30, 40 minutes later at 50.
+        val first = Combine.addAlternatives(direct("30", 10, 49), 1, listOf(bus("50", "A", 0.2, "B", 5.0, 15, 54)))
+        val again = direct("30", 30, 69)
+        val evenLater = direct("30", 50, 89)
+        val folded = Combine.fold(listOf(first, again, evenLater))
+        assertEquals(1, folded.size)
+        assertEquals(listOf(at(10), at(15), at(30), at(50)), folded.single().transitLegs.single().options.map { it.start })
+        // The same again changes nothing.
+        assertEquals(folded, Combine.fold(folded))
+        // From another stop, or with a change on the way, it's an option of its own.
+        val elsewhere = itin("x", walk(0.0, 0.5, 26, 30), bus("30", "E", 0.5, "B", 5.0, 30, 69), walk(5.0, 5.2, 69, 72))
+        assertEquals(2, Combine.fold(listOf(first, elsewhere)).size)
+        assertEquals(2, Combine.fold(listOf(first, viaB(30))).size)
+        // One that gets in sooner isn't folded under a slower one.
+        val slow = direct("30", 10, 60)
+        val quick = direct("30", 12, 50)
+        assertEquals(2, Combine.fold(listOf(slow, quick)).size)
+        // Arriving by a time, the later bus is first: the earlier one is another time on it.
+        val byTime = Combine.fold(listOf(again, first)).single()
+        assertEquals(listOf(at(10), at(15), at(30)), byTime.transitLegs.single().options.map { it.start })
+        // A train and a bus between the same stops are two ways.
+        val train = direct("30", 20, 40).let { it.copy(legs = it.legs.map { l -> if (l.mode.isTransit) l.copy(mode = TransitMode.TRAIN) else l }) }
+        assertEquals(2, Combine.fold(listOf(train, first)).size)
+    }
+
+    @Test
+    fun anEarlierFirstBusToTheSameConnectionIsAnotherTimeOnIt() {
+        // Line 1 at 13 or at 4, then the same line 2 at 35: one option, the 4 as another time for line 1.
+        val folded = Combine.fold(listOf(viaB(13), viaB(4))).single()
+        assertEquals(listOf(at(4), at(13)), folded.transitLegs.first().options.map { it.start })
+        assertEquals(at(35), folded.transitLegs.last().start)
+        // The same lines an hour later: still the same way, one card, the later first bus as another time.
+        val hourLater = Combine.fold(listOf(viaB(13), viaB(73, second = 95))).single()
+        // Kept whole as another run: the 73 doesn't make the 35, so it isn't a bus to switch to on this one.
+        assertEquals(listOf(at(13)), hourLater.transitLegs.first().options.map { it.start })
+        assertEquals(listOf(at(73)), hourLater.runs.map { it.firstTransit!!.start })
+        // Another line after the change is another way.
+        val otherLine = itin("other", walk(0.0, 0.2, 9, 13), firstBus(13), walk(5.0, 5.4, 29, 34),
+            bus("3", "C", 5.4, "D", 9.0, 40, 58), walk(9.0, 9.2, 58, 62))
+        assertEquals(2, Combine.fold(listOf(viaB(13), otherLine)).size)
+    }
+
+    @Test
+    fun theSameLinesFromTheStopNextDoorAreTheSameWay() {
+        // Another first line from the stop across the road, off at the next stop down, the same line 2 later
+        // on, off at the platform beside D: the same way at another time, not a card of its own.
+        fun nextDoor(boardKm: Double, firstMode: TransitMode = TransitMode.BUS) = itin(
+            "4@25+2", walk(0.0, boardKm, 21, 25), bus("4", "A2", boardKm, "B2", 5.09, 25, 41, fromId = "sA2").copy(mode = firstMode),
+            walk(5.09, 5.4, 41, 46), bus("2", "C", 5.4, "D2", 9.12, 55, 73), walk(9.12, 9.2, 73, 76),
+        )
+        val folded = Combine.fold(listOf(viaB(13), nextDoor(0.25))).single()
+        assertEquals(listOf(at(13)), folded.transitLegs.first().options.map { it.start })
+        assertEquals(listOf(at(25)), folded.runs.map { it.firstTransit!!.start })
+        assertEquals(listOf(folded), Combine.fold(listOf(folded)))
+        // From a stop a few minutes' walk away, it's a way of its own; so is a train first.
+        assertEquals(2, Combine.fold(listOf(viaB(13), nextDoor(0.6))).size)
+        assertEquals(2, Combine.fold(listOf(viaB(13), nextDoor(0.25, TransitMode.TRAIN))).size)
     }
 }

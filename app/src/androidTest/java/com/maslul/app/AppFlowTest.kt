@@ -138,6 +138,8 @@ class AppFlowTest {
 
     @Test
     fun closingOptionsUntouchedKeepsTheRoutes() {
+        // From the usual speed: a run stopped half way may have left it brisk, and picking it then changes nothing.
+        MaslulApp.instance.store.updateSettings { it.copy(walkSpeed = com.maslul.app.data.WalkSpeed.NORMAL) }
         planTo("dizengoff center", *DIZENGOFF)
         rule.waitUntil(60_000) { rule.onAllNodes(hasText("min walk", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithText("Options").performClick()

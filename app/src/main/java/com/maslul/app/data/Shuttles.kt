@@ -92,7 +92,8 @@ object ShuttleSchedule {
         return out
     }
 
-    private fun at(day: LocalDate, minutes: Int): Instant = day.atStartOfDay(IsraelZone).plusMinutes(minutes.toLong()).toInstant()
+    /** By the clock on [day]: on the days the clocks change, not that long after midnight. */
+    private fun at(day: LocalDate, minutes: Int): Instant = day.atTime(minutes / 60, minutes % 60).atZone(IsraelZone).toInstant()
 
     /** A ride on [s] leaving at [departure], drawn along [geometry] when known. */
     fun leg(s: Shuttle, departure: Instant, geometry: List<GeoPoint> = emptyList()): Leg {

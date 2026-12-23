@@ -319,7 +319,9 @@ class TransitRepository(
         val departures = if (req.arriveBy) ShuttleSchedule.departures(s, t.minusSeconds(4 * 3600L), t.minusSeconds(ride)).reversed()
             else ShuttleSchedule.departures(s, t.plusSeconds(reachSec), t.plusSeconds(4 * 3600L))
         val out = ArrayList<Itinerary>()
-        for (dep in departures.take(2)) {
+        // The two soonest (or latest, to arrive by a time) that work out; the ones closest to the time
+        // can miss the connection at the other end, so a few more are tried.
+        for (dep in departures.take(5)) {
             val leg = ShuttleSchedule.leg(s, dep)
             val access = async { accessTo(req, s, dep) }
             val egress = async { egressFrom(req, s, leg.end, if (req.arriveBy) t else null) }
@@ -502,16 +504,22 @@ class TransitRepository(
                 async {
                     gate.withPermit {
                         if (k < 0) {
-                            // Getting off at the next stop to change there.
-                            val at = (next.scheduledArrival ?: next.scheduledDeparture ?: return@withPermit).plusSeconds(OnBoard.CHANGE_SEC)
-                            val r = onward(req.copy(fromStopId = next.stopId, time = at), count = 4) ?: return@withPermit
-                            found.add(r.itineraries.filter { it.transitLegs.none { l -> l.tripId == tripId } }.sortedBy(score).take(4)
+                            // Getting off at the next stop: there already, or to walk or change there.
+                            if (toNext != null && ShuttleSchedule.isNear(next.point, req.to)) { found.add(listOf(OnBoard.compose(toNext, null))); return@withPermit }
+                            // When the bus really gets there: running late, a connection the timetable makes may be gone.
+                            val arrive = (next.scheduledArrival ?: next.scheduledDeparture ?: return@withPermit).plusSeconds(start.delaySec)
+                            val r = onward(req.copy(fromStopId = next.stopId, time = arrive.plusSeconds(OnBoard.CHANGE_SEC)), count = 4)
+                                ?: return@withPermit
+                            // The walk comes timed from the request: it sets off as you step off.
+                            val walk = r.walkOnly?.takeIf { it.durationSec <= req.maxWalkMinutes * 60L }
+                                ?.let { shifted(it, arrive.epochSecond - it.start.epochSecond) }
+                            found.add((r.itineraries.filter { it.transitLegs.none { l -> l.tripId == tripId } }.sortedBy(score).take(4) + listOfNotNull(walk))
                                 .map { c -> toNext?.let { OnBoard.compose(it, c) } ?: c })
                             return@withPermit
                         }
                         val ride = OnBoard.ride(trip, calls, timeline, from, k, tripId)
                         if (ShuttleSchedule.isNear(calls[k].point, req.to)) { found.add(listOf(OnBoard.compose(ride, null))); return@withPermit }
-                        val r = onward(req.copy(from = calls[k].point, fromStopId = calls[k].stopId, time = ride.end.plusSeconds(60)))
+                        val r = onward(req.copy(from = calls[k].point, fromStopId = calls[k].stopId, time = ride.end.plusSeconds(start.delaySec + 60)))
                             ?: return@withPermit
                         val walk = r.walkOnly?.takeIf { it.durationSec <= req.maxWalkMinutes * 60L }
                         // Boarding this same trip again from a later stop is just staying on longer.
@@ -533,7 +541,7 @@ class TransitRepository(
         val origin = trip.from.scheduledTime ?: parsed?.originDeparture
         val progress = if (timeline != null && v != null && origin != null) timeline.estimate(v, origin, now) else null
         val i = OnBoard.nextStop(calls, timeline, here, progress, now)
-        return OnBoardStart(trip.copy(tripId = tripId), i, calls[i])
+        return OnBoardStart(trip.copy(tripId = tripId), i, calls[i], OnBoard.delay(progress))
     }
 
     suspend fun trip(tripId: String): Leg? {

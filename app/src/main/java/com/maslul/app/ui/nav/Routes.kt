@@ -146,7 +146,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -172,6 +174,8 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     var refining by mutableStateOf(false)
         private set
     private var searchJob: kotlinx.coroutines.Job? = null
+    /** Loading earlier or later options. */
+    private var moreJob: kotlinx.coroutines.Job? = null
     var error by mutableStateOf<String?>(null)
     var errorKind by mutableStateOf<RouteError?>(null)
         private set
@@ -255,33 +259,71 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
     /** Folds options that differ only by line into one, then ranks and adds more lines found per ride. */
     private fun ranked(list: List<Itinerary>): List<Itinerary> {
         val arriveBy = timeMode == TimeMode.ARRIVE
-        val best = list.sortedBy { Ranking.score(it, arriveBy, walkMps, rail) }
         val now = Instant.now()
-        return Ranking.rank(Combine.merge(best), arriveBy, walkMps, rail).map { itin ->
+        // A tight first connection: an earlier bus that makes it with time to spare, if there's one to catch
+        // (from now, or from the time asked to leave at).
+        val leaveFrom = if (arriveBy) now else maxOf(now, time?.toInstant()?.takeIf { timeMode != TimeMode.NOW } ?: now)
+        // The rides found for a bus that was swapped, now also under the earlier bus's own time.
+        val moved = HashMap<String, List<Leg>>()
+        val safer = list.map { itin ->
+            val first = itin.firstTransit
+            val found = first?.let { rides[TransitRepository.rideBucket(it)] }
+            if (found == null || first.tripId != null && first.tripId == onBoardTripId) itin
+            else Combine.safer(itin, found, leaveFrom, walkMps).also { out ->
+                if (out !== itin) out.firstTransit?.let { moved[TransitRepository.rideBucket(it)] = found }
+            }
+        }
+        val best = safer.sortedBy { Ranking.score(it, arriveBy, walkMps, rail) }
+        return Combine.fold(Ranking.rank(Combine.merge(best), arriveBy, walkMps, rail).map { itin ->
             itin.legs.indices.fold(itin) { acc, i ->
-                val found = rides[TransitRepository.rideBucket(acc.legs[i])]
+                val bucket = TransitRepository.rideBucket(acc.legs[i])
+                val found = rides[bucket] ?: moved[bucket]
                 // Already on board: there's no other bus to take for this part.
                 val ridden = acc.legs[i].tripId != null && acc.legs[i].tripId == onBoardTripId
                 if (found == null || !acc.legs[i].mode.isTransit || ridden) acc else Combine.addAlternatives(acc, i, found, now)
             }
-        }
+        })
+    }
+
+    /** For tests: the options as the planner gave them, before they're combined and ranked. */
+    @get:androidx.annotation.VisibleForTesting
+    internal val plannerOptions: List<Itinerary> get() = raw
+
+    /** For tests: whether a search is still looking things up (other buses, the waits after a change, ...). */
+    @get:androidx.annotation.VisibleForTesting
+    internal val searching: Boolean get() = searchJob?.isActive == true || moreJob?.isActive == true
+
+    /** For tests: on board, the trip being ridden and its next stop, as found for the search. */
+    @get:androidx.annotation.VisibleForTesting
+    internal val boarded: OnBoardStart? get() = boardStart
+
+    /** For tests: other rides between the same stops, as [findAlternatives] finds them, then re-combines. */
+    @androidx.annotation.VisibleForTesting
+    internal fun foundRides(found: Map<String, List<Leg>>) {
+        rides.putAll(found)
+        itineraries = ranked(raw)
     }
 
     /** Looks up other lines riding the same hops as the top options, then re-combines. */
     private suspend fun findAlternatives() {
         val modes = store.data.value.settings.modes
-        val legs = itineraries.take(8).flatMap { it.transitLegs }
-            .filter { it.from.stopId != null && it.to.stopId != null && (it.tripId == null || it.tripId != onBoardTripId) }
-            .distinctBy { TransitRepository.rideBucket(it) }
-            .filter { TransitRepository.rideBucket(it) !in rides }
-        if (legs.isEmpty()) return
-        val found = coroutineScope {
-            legs.map { l -> async { runCatching { TransitRepository.rideBucket(l) to repo.rideAlternatives(l, modes) }.getOrNull() } }
-                .awaitAll().filterNotNull()
+        // Twice at most: with the other buses known, options swap buses and fold together, and one from
+        // further down can move up into the top ones without its own buses looked up.
+        repeat(2) {
+            // Every ride of the top ones; of the rest (a long list, paged on), the first bus, for a safer one.
+            val legs = (itineraries.take(8).flatMap { it.transitLegs } + itineraries.drop(8).mapNotNull { it.firstTransit })
+                .filter { it.from.stopId != null && it.to.stopId != null && (it.tripId == null || it.tripId != onBoardTripId) }
+                .distinctBy { TransitRepository.rideBucket(it) }
+                .filter { TransitRepository.rideBucket(it) !in rides }
+            if (legs.isEmpty()) return
+            val found = coroutineScope {
+                legs.map { l -> async { runCatching { TransitRepository.rideBucket(l) to repo.rideAlternatives(l, modes) }.getOrNull() } }
+                    .awaitAll().filterNotNull()
+            }
+            if (found.isEmpty()) return
+            found.forEach { (k, v) -> rides[k] = v }
+            itineraries = ranked(raw)
         }
-        if (found.isEmpty()) return
-        found.forEach { (k, v) -> rides[k] = v }
-        itineraries = ranked(raw)
     }
 
     /** For each top option's tight transfer, looks up the rides after it: the wait if it's missed. */
@@ -389,11 +431,14 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         past = null
         // A newer search replaces one still running (a lift's or on-board search can take a while).
         searchJob?.cancel()
+        moreJob?.cancel()
+        loadingMore = false
         refining = false
         searchJob = scope.launch {
-            // New results start at the top. On its own: scrolling waits for the list's first layout,
-            // and a screen that doesn't show this list (Simple Maslul) would hold up the search.
-            launch { listState.scrollToItem(0) }
+            // New results start at the top: asked for the list's next layout, not waited for (a screen that
+            // doesn't show this list, Simple Maslul, would hold up the search), nor scrolled from inside a
+            // layout that's under way, which a waiting scroll can resume into.
+            listState.requestScrollToItem(0)
             loading = true
             error = null
             errorKind = null
@@ -424,7 +469,11 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
             val shuttleOptions: Deferred<List<Itinerary>>? = if (shuttles.isNotEmpty() && ride == null && boardTrip == null && shuttleReq != null) {
                 async { runCatching { repo.shuttleOptions(shuttleReq, shuttles) }.getOrDefault(emptyList()) }
             } else null
-            runCatching { planWithRail() }
+            val planned = runCatching { planWithRail() }
+            // Replaced by a newer search while it was asking: its answer, or its being stopped, isn't to be shown
+            // (a stopped one would otherwise say it couldn't load, over the newer one's options).
+            ensureActive()
+            planned
                 .onSuccess { r ->
                     val found = graced(r.itineraries + listOfNotNull(r.carOnly))
                     val ids = found.map { it.id }.toSet()
@@ -483,7 +532,8 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         if (ride != null || onBoardTripId != null || walkOnly != null) return
         val req = request() ?: return
         if (!WiderWalk.needed(raw, req.time ?: searchedAt, req.arriveBy, req.maxWalkMinutes)) return
-        val wide = runCatching { repo.plan(req.copy(maxWalkMinutes = WiderWalk.MINUTES)) }.getOrNull() ?: return
+        val wide = runCatching { repo.plan(req.copy(maxWalkMinutes = WiderWalk.MINUTES)) }
+            .also { currentCoroutineContext().ensureActive() }.getOrNull() ?: return
         val extra = WiderWalk.better(wide.itineraries, raw, req.arriveBy)
         if (extra.isEmpty()) return
         val atTop = loading || listState.firstVisibleItemIndex <= 1
@@ -493,7 +543,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         error = null
         errorKind = null
         // Sooner options come in above the ones showing: bring them into view (after the new list is laid out).
-        if (atTop) scope.launch { delay(150); listState.scrollToItem(0) }
+        if (atTop) scope.launch { delay(150); listState.requestScrollToItem(0) }
     }
 
     /**
@@ -536,16 +586,27 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         )
     }
 
+    private val pagesAtOnce = 4
+
     fun more(later: Boolean) {
-        val cursor = (if (later) nextCursor else prevCursor) ?: return
-        scope.launch {
+        if ((if (later) nextCursor else prevCursor) == null) return
+        // One page at a time; a new search drops it (its options are for the trip asked before).
+        moreJob?.cancel()
+        moreJob = scope.launch {
             loadingMore = true
-            runCatching { repo.plan(request(cursor)!!) }.onSuccess { r ->
+            // A page of the same ways at other times only adds times to the cards: go on to one with a
+            // way not shown yet (a few pages at most), so asking for more always shows more.
+            var pages = 0
+            while (pages++ < pagesAtOnce) {
+                val cursor = (if (later) nextCursor else prevCursor) ?: break
+                val shown = itineraries.size
+                val r = runCatching { repo.plan(request(cursor)!!) }.also { ensureActive() }.getOrNull() ?: break
                 val known = raw.map { it.id }.toSet()
                 val fresh = graced(raw + r.itineraries).filter { it.id !in known }
                 raw = if (later) raw + fresh else fresh + raw
                 itineraries = ranked(raw)
                 if (later) nextCursor = r.nextCursor else prevCursor = r.previousCursor
+                if (itineraries.size > shown) break
             }
             loadingMore = false
             refreshLive()
@@ -576,12 +637,14 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
         if (timeMode == TimeMode.NOW) {
             val liveOf = { l: Leg -> rideLive[l.rideKey] }
             val board = onBoardTripId
-            itineraries = Combine.distinctRides(itineraries.map { itin ->
+            // Each on the bus it picked, two can turn out the same way (one now on a later bus the other offers):
+            // folded again, so it shows once.
+            itineraries = Combine.fold(Combine.distinctRides(itineraries.map { itin ->
                 // The bus you're on is the one you're on, whatever else comes.
                 val keep = itin.legs.indices.filter { board != null && itin.legs[it].tripId == board }.toSet()
                 Combine.pickBest(itin, now, liveOf, keep)
             })
-                .sortedBy { Ranking.score(Combine.expected(it, board, liveOf), false, walkMps, rail) }
+                .sortedBy { Ranking.score(Combine.expected(it, board, liveOf), false, walkMps, rail) })
         }
         itineraries.forEach { itin -> itin.firstTransit?.let { rideLive[it.rideKey] }?.let { live[itin.id] = it } }
     }
@@ -625,7 +688,7 @@ class RoutesModel(nav: AppNav, from: Place, to: Place, past: PastSearch? = null,
                     itineraries = ranked(partial)
                     loading = false
                     // After the new list is laid out, which would otherwise keep the old first card in view.
-                    if (atTop) scope.launch { delay(150); listState.scrollToItem(0) }
+                    if (atTop) scope.launch { delay(150); listState.requestScrollToItem(0) }
                 }
             }
         } finally {
@@ -1031,7 +1094,11 @@ fun ItineraryCard(
             // Buses that can still be caught on each ride (other lines, the next ones, a late earlier one),
             // including a live one that's close enough to run for.
             val choices = itin.legs.withIndex().filter { it.value.mode.isTransit }
-                .associate { (i, l) -> l.rideKey to Combine.catchableOptions(itin, i, now, hurry = true, liveOf = liveOf).ifEmpty { listOf(l) } }
+                .associate { (i, l) ->
+                    // The first ride also lists when the same way goes again later (see [Itinerary.runs]).
+                    val runs = if (l === itin.firstTransit) itin.runs.mapNotNull { it.firstTransit }.filter { !it.start.isBefore(now) } else emptyList()
+                    l.rideKey to Combine.catchableOptions(itin, i, now, hurry = true, liveOf = liveOf).ifEmpty { listOf(l) } + runs
+                }
             val lineCount = { l: Leg -> choices[l.rideKey].orEmpty().distinctBy { Combine.lineKey(it) }.size }
             FlowRow(
                 verticalArrangement = Arrangement.spacedBy(6.dp),

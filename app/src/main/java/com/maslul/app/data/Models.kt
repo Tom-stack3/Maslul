@@ -160,6 +160,11 @@ data class Itinerary(
     val end: Instant,
     val transfers: Int,
     val legs: List<Leg>,
+    /**
+     * The same way at other times, folded in here rather than shown as options of their own (see
+     * [Combine.fold]): their first buses are more times to catch it, though not with this one's change.
+     */
+    val runs: List<Itinerary> = emptyList(),
 ) {
     val durationSec get() = end.epochSecond - start.epochSecond
     val transitLegs get() = legs.filter { it.mode.isTransit }

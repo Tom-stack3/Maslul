@@ -336,7 +336,7 @@ fun SettingsScreen(model: SettingsModel) {
                 updateNote,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (model.update == SettingsModel.Update.FAILED) MaterialTheme.colorScheme.error else LocalExtra.current.subtle,
-                modifier = Modifier.padding(horizontal = 20.dp).testTag("update_note"),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp).testTag("update_note"),
             )
             Text(
                 S.madeBy,

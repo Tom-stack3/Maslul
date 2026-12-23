@@ -162,24 +162,35 @@ class BusWatchFlowTest {
         assertTrue(rule.onAllNodes(hasTestTag("watched_bell"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 
-    /** The board of a stop near the centre, open, with a line more than [minutes] away; null when there's none (at night). */
+    /** Near enough to watch, with a few minutes to spare for the test itself. */
+    private fun watchable() = Instant.now().plusSeconds(com.maslul.app.data.BusWatch.MAX_AHEAD_SEC - 5 * 60)
+
+    /**
+     * The board of a stop near the centre, open, with a row whose bus is more than [minutes] away but near enough
+     * to watch; null when no stop nearby has one (at night). A row shows a line's next bus only, so it tries a few.
+     */
     private fun boardWith(minutes: Long): Pair<StopModel, String>? {
-        val stop = runBlocking {
+        val stops = runBlocking {
             val repo = MaslulApp.instance.repo
             (listOf(Place("Central Station", 32.05693, 34.779057, stopId = stopId)) + repo.nearbyStops(GeoPoint(32.0853, 34.7818)))
-                .firstOrNull { p -> p.stopId?.let { id -> runCatching { repo.stopBoard(id) }.getOrNull()?.any {
+                .filter { p -> p.stopId?.let { id -> runCatching { repo.stopBoard(id) }.getOrNull()?.any {
                     it.departure.scheduled.isAfter(Instant.now().plusSeconds(minutes * 60)) } } == true }
-        } ?: return null
+                .take(8)
+        }
         lateinit var nav: AppNav
         rule.activityRule.scenario.onActivity { nav = ViewModelProvider(it)[AppNav::class.java] }
-        rule.runOnUiThread { nav.push(StopModel(nav, stop)) }
-        val model = nav.current as StopModel
-        rule.waitUntil(60_000) { model.entries.isNotEmpty() }
-        rule.waitForIdle()
-        val trip = model.entries.groupBy { "${it.departure.routeId}|${it.departure.headsign}" }.values.map { it.first() }
-            .firstOrNull { (it.live?.best ?: it.departure.scheduled).isAfter(Instant.now().plusSeconds(minutes * 60)) }?.departure?.tripId
-            ?: return null
-        return model to trip
+        for (stop in stops) {
+            rule.runOnUiThread { nav.push(StopModel(nav, stop)) }
+            val model = nav.current as StopModel
+            rule.waitUntil(60_000) { model.entries.isNotEmpty() }
+            rule.waitForIdle()
+            val trip = model.entries.groupBy { "${it.departure.routeId}|${it.departure.headsign}" }.values.map { it.first() }
+                .firstOrNull { (it.live?.best ?: it.departure.scheduled).let { t ->
+                    t.isAfter(Instant.now().plusSeconds(minutes * 60)) && t.isBefore(watchable()) } }?.departure?.tripId
+            if (trip != null) return model to trip
+            rule.runOnUiThread { nav.pop() }
+        }
+        return null
     }
 
     /** The lead choices sit side by side in one row, each label whole on one line. */
@@ -200,6 +211,22 @@ class BusWatchFlowTest {
             layouts.forEach { l ->
                 assertEquals("$why: lines", 1, l.lineCount)
                 assertTrue("$why: cut short: ${l.layoutInput.text}", !l.isLineEllipsized(0))
+                // Not wrapped, so a label too wide is clipped rather than ellipsized.
+                val needs = l.multiParagraph.intrinsics.maxIntrinsicWidth
+                assertTrue("$why: clipped: ${l.layoutInput.text} needs $needs px, has ${l.size.width}", needs <= l.size.width + 2)
+            }
+        }
+        // And whole inside its own chip, which clips what spills over.
+        leads.forEach { m ->
+            val chip = rule.onNodeWithTag("lead_$m").fetchSemanticsNode().boundsInRoot
+            rule.onAllNodes(androidx.compose.ui.test.hasAnyAncestor(hasTestTag("lead_$m")) and
+                androidx.compose.ui.test.hasText("", substring = true), useUnmergedTree = true).fetchSemanticsNodes().forEach { t ->
+                val layouts = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+                t.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { null }?.action?.invoke(layouts)
+                val needs = layouts.maxOfOrNull { it.multiParagraph.intrinsics.maxIntrinsicWidth } ?: 0f
+                val b = t.boundsInRoot
+                assertTrue("$why: $m min label ($needs px at ${b.left}..${b.right}) doesn't fit its chip (${chip.left}..${chip.right})",
+                    needs <= b.width + 1 && b.left >= chip.left - 1 && b.right <= chip.right + 1)
             }
         }
     }
@@ -253,7 +280,7 @@ class BusWatchFlowTest {
         rule.onNodeWithTag("route_detail").performScrollToNode(hasTestTag(tag))
         // A button you can see, not a long-press to find.
         rule.onNodeWithTag(tag).assertIsDisplayed()
-        rule.onNode(hasTestTag(tag) and androidx.compose.ui.test.hasText("Tell me when it's close", substring = true), useUnmergedTree = true).assertExists()
+        rule.onNode(hasTestTag(tag) and androidx.compose.ui.test.hasText("Tell me when it's close", substring = true)).assertExists()
         Shots.take("bus_watch_route")
         rule.onNodeWithTag(tag).performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("watch_dialog")).fetchSemanticsNodes().isNotEmpty() }
@@ -267,7 +294,7 @@ class BusWatchFlowTest {
         assertEquals(2, w.leadMin)
         // It says so where the button was, and the phone is watching it.
         rule.waitUntil(5_000) {
-            rule.onAllNodes(hasTestTag(tag) and androidx.compose.ui.test.hasText("We'll tell you 2 min before", substring = true), useUnmergedTree = true)
+            rule.onAllNodes(hasTestTag(tag) and androidx.compose.ui.test.hasText("We'll tell you 2 min before", substring = true))
                 .fetchSemanticsNodes().isNotEmpty()
         }
         rule.waitUntil(30_000) { shown(BusWatchService.ONGOING_ID) != null }

@@ -25,7 +25,6 @@ internal object Hebrew : Strings() {
     }
     override val noLiveData = "אין נתונים בזמן אמת"
     override val showOnMap = "הצגה במפה"
-    override val refreshesAutomatically = "מתעדכן אוטומטית"
     override val notReporting = "לא מדווח, ייתכן עיכוב"
     override val stopFollowing = "הפסקת מעקב"
     override val live = "בזמן אמת"

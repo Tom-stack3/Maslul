@@ -25,7 +25,6 @@ internal object English : Strings() {
     }
     override val noLiveData = "no live data"
     override val showOnMap = "Show on map"
-    override val refreshesAutomatically = "refreshes automatically"
     override val notReporting = "not reporting, may be delayed"
     override val stopFollowing = "Stop following"
     override val live = "Live"

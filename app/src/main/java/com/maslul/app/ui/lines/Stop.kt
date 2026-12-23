@@ -8,7 +8,6 @@ import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.foundation.layout.Arrangement
@@ -347,10 +346,21 @@ fun BusWatchDialog(
                 // All in one row: each takes an equal share of it.
                 Row(Modifier.fillMaxWidth().testTag("lead_row"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     leads.forEach { m ->
-                        FilterChip(selected = lead == m, onClick = { lead = m },
-                            label = { Text(S.leadMinutes(m), maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()) },
-                            modifier = Modifier.weight(1f).testTag("lead_$m"))
+                        // A chip's own side padding leaves "15 min" no room in a quarter of a dialog: a slimmer one.
+                        val on = lead == m
+                        androidx.compose.material3.Surface(
+                            selected = on, onClick = { lead = m },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                            color = if (on) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                            border = if (on) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.weight(1f).height(32.dp).testTag("lead_$m"),
+                        ) {
+                            Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                Text(S.leadMinutes(m), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge,
+                                    color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 2.dp))
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(8.dp))

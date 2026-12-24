@@ -26,7 +26,6 @@ internal object Russian : Strings() {
     }
     override val noLiveData = "нет данных онлайн"
     override val showOnMap = "Показать на карте"
-    override val refreshesAutomatically = "обновляется автоматически"
     override val notReporting = "нет сигнала, возможна задержка"
     override val stopFollowing = "Не следить"
     override val live = "Онлайн"

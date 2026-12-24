@@ -101,6 +101,7 @@ import com.maslul.app.data.LiveStatus
 import com.maslul.app.data.Place
 import com.maslul.app.data.PlaceKind
 import com.maslul.app.data.TransitMode
+import com.maslul.app.data.Vehicle
 import com.maslul.app.data.freshness
 import com.maslul.app.live.ActiveTrip
 import com.maslul.app.live.LiveTripService
@@ -149,8 +150,34 @@ class RouteDetailModel(
     /** Live state of every ride option, by [Leg.rideKey]. */
     val rideLive = mutableStateMapOf<String, LiveCall>()
     val approach = mutableStateMapOf<Int, LiveApproach>()
-    /** Leg index whose live vehicle the map follows, after tapping its arrival. */
-    var following by mutableStateOf<Int?>(null)
+    /** Map id ([busId]) of the bus whose live card shows, once one is tapped; else it's the next ride's. */
+    var focused by mutableStateOf<String?>(null)
+    /** The map keeps the focused bus in view, after tapping it or its arrival; panning stops that. */
+    var following by mutableStateOf(false)
+
+    /** Every live bus on the map: the rides still worth going for, as the list offers them. */
+    fun liveBuses(now: Instant): List<Pair<Leg, Vehicle>> = itinerary.legs.indices.flatMap { i ->
+        Combine.shownOnMap(itinerary, i, now) { rideLive[it.rideKey] }.mapNotNull { o ->
+            rideLive[o.rideKey]?.vehicle?.let { o to it }
+        }
+    }
+
+    /**
+     * The bus whose card shows: the one tapped, while it's still on the map, else the next ride's own bus,
+     * else any other on the map. Followed by its ride, so live times picking another bus don't swap it.
+     */
+    fun focusedBus(now: Instant): Pair<Leg, Vehicle>? {
+        val buses = liveBuses(now)
+        focused?.let { id -> buses.firstOrNull { busId(it.first) == id }?.let { return it } }
+        return itinerary.legs.filter { it.mode.isTransit && it.end.isAfter(now) }
+            .firstNotNullOfOrNull { l -> buses.firstOrNull { it.first.rideKey == l.rideKey } } ?: buses.firstOrNull()
+    }
+
+    /** Shows [leg]'s bus on the card and keeps the map on it. */
+    fun follow(leg: Leg) {
+        focused = busId(leg)
+        following = true
+    }
 
     /** The itinerary with the line picked on each combined leg (initially the best one). */
     var itinerary by mutableStateOf(original)
@@ -327,7 +354,7 @@ fun RouteDetailScreen(model: RouteDetailModel) {
         val mapController = remember { MapController() }
         // Following a vehicle needs the map in view.
         LaunchedEffect(model.following) {
-            if (model.following != null && sheet.currentValue == SheetValue.Expanded) sheet.partialExpand()
+            if (model.following && sheet.currentValue == SheetValue.Expanded) sheet.partialExpand()
         }
         BottomSheetScaffold(
             scaffoldState = scaffold,
@@ -369,7 +396,8 @@ fun RouteDetailScreen(model: RouteDetailModel) {
             },
         ) {
             Box(Modifier.fillMaxSize()) {
-                RouteMap(model, Modifier.fillMaxSize(), PaddingValues(top = 60.dp, bottom = if (mapOnly) 72.dp else peek),
+                // Room at the top for the buttons and the live card, so no bus fits in under them.
+                RouteMap(model, Modifier.fillMaxSize(), PaddingValues(top = 100.dp, bottom = if (mapOnly) 72.dp else peek),
                     mapController, fitTag = mapOnly)
                 FilledTonalIconButton(
                     onClick = { model.nav.pop() },
@@ -392,13 +420,20 @@ fun RouteDetailScreen(model: RouteDetailModel) {
                         modifier = Modifier.testTag("map_my_location"),
                     ) { Icon(Icons.Rounded.MyLocation, S.myLocation, tint = MaterialTheme.colorScheme.primary) }
                 }
-                val followed = model.following?.let { i -> model.live(i)?.takeIf { it.status == LiveStatus.LIVE }?.vehicle?.let { i to it } }
-                if (followed != null) {
+                // When the shown bus last reported, always in view: tapping another bus shows its own.
+                val cardNow = rememberNow(10_000)
+                val shown = model.focusedBus(cardNow)
+                if (shown != null) {
+                    // How long until it reaches your stop, as the list says: also tells apart two buses of one line.
+                    val call = model.rideLive[shown.first.rideKey]
+                    val due = call?.takeIf { it.status != LiveStatus.PASSED }?.let { Fmt.relative(it.expected ?: shown.first.start, cardNow) }
                     LiveLocationCard(
-                        S.liveLocationOf(model.itinerary.legs[followed.first].lineLabel),
-                        followed.second.recordedAt,
-                        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 64.dp, vertical = 12.dp),
-                        onClose = { model.following = null },
+                        S.liveLocationOf(shown.first.lineLabel),
+                        shown.second.recordedAt,
+                        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = 64.dp, vertical = 12.dp)
+                            .testTag("live_card"),
+                        // Coloured as the list colours it: green when live.
+                        due = due, dueColor = freshnessColor(call.freshness(cardNow)),
                     )
                 }
                 if (model.rerouting) RerouteSheet(model.reroute, now) { model.rerouting = false }
@@ -453,17 +488,14 @@ private fun RouteMap(model: RouteDetailModel, modifier: Modifier, padding: Paddi
             }
         }
     }
-    val vehicles = itin.legs.indices.flatMap { i ->
-        val leg = itin.legs[i]
-        // Only the rides still worth going for, as the list offers them: not ones already gone by.
-        Combine.shownOnMap(itin, i, now) { model.rideLive[it.rideKey] }.mapNotNull { o ->
-            val v = model.rideLive[o.rideKey]?.vehicle ?: return@mapNotNull null
-            val c = lineColor(o)
-            MapVehicle("v${o.rideKey}", v.point, v.bearing, if (o === leg) c else lerp(c, bg, 0.4f), o.badgeLabel,
-                faded = Freshness.of(v.recordedAt, now) == Freshness.STALE)
-        }
+    // Only the rides still worth going for, as the list offers them: not ones already gone by.
+    val chosen = itin.legs.map { it.rideKey }.toSet()
+    val vehicles = model.liveBuses(now).map { (o, v) ->
+        val c = lineColor(o)
+        MapVehicle(busId(o), v.point, v.bearing, if (o.rideKey in chosen) c else lerp(c, bg, 0.4f), o.badgeLabel,
+            faded = Freshness.of(v.recordedAt, now) == Freshness.STALE)
     }
-    val followId = model.following?.let { itin.legs.getOrNull(it)?.rideKey }?.let { "v$it" }?.takeIf { id -> vehicles.any { it.id == id } }
+    val followId = model.focusedBus(now)?.first?.let { busId(it) }?.takeIf { model.following }
     // The live vehicle's way to the boarding stop, faded so it reads as "not your ride yet".
     val approach = model.approach.entries.map { (i, a) ->
         val leg = itin.legs[i]
@@ -484,7 +516,9 @@ private fun RouteMap(model: RouteDetailModel, modifier: Modifier, padding: Paddi
         contentPadding = padding,
         controller = controller,
         focusVehicleId = followId,
-        onUserPan = { model.following = null },
+        onUserPan = { model.following = false },
+        // Tapping a bus shows its card instead, and follows it.
+        onMarkerClick = { id -> model.liveBuses(now).firstOrNull { busId(it.first) == id }?.let { model.follow(it.first) } },
         compassModifier = Modifier.statusBarsPadding().padding(top = 124.dp, end = 16.dp),
     )
 }
@@ -748,10 +782,9 @@ private fun TransitSegment(model: RouteDetailModel, index: Int, leg: Leg, rail: 
             }
         }
         Spacer(Modifier.height(6.dp))
-        val legIndex = model.itinerary.legs.indexOf(leg)
         // On the bus already: "passed this stop, check the next one" isn't advice for you.
         if (leg.tripId == null || leg.tripId != model.from.tripId) {
-            LiveStatusChip(live, leg, now, onClick = { model.following = legIndex })
+            LiveStatusChip(live, leg, now, onClick = { model.follow(leg) })
             WatchButton(leg, live, now, index)
         }
         if (model.lookingForRidesAfter(index)) {
@@ -974,3 +1007,6 @@ fun LiveStatusChip(live: LiveCall?, leg: Leg, now: Instant, onClick: (() -> Unit
         }
     }
 }
+
+/** A ride's bus on the route's map. */
+internal fun busId(ride: Leg) = "v${ride.rideKey}"

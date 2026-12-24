@@ -24,7 +24,6 @@ abstract class Strings {
     abstract fun mode(mode: TransitMode): String
     abstract val noLiveData: String
     abstract val showOnMap: String
-    abstract val refreshesAutomatically: String
     abstract val notReporting: String
     abstract val stopFollowing: String
     abstract val live: String

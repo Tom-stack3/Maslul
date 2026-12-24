@@ -122,15 +122,34 @@ class LineModel(nav: AppNav, route: LineRoute) : ScreenModel(nav) {
     var error by mutableStateOf<String?>(null)
     var tab by mutableStateOf(0)
     var expanded by mutableStateOf<Int?>(null)
-    /** Map id of the live vehicle the map is following, after tapping its arrival time. */
+    /** Map id of the live vehicle the map is following, after tapping it or its arrival time. */
     var following by mutableStateOf<String?>(null)
+    /** Map id of the vehicle whose live card shows, once one is tapped; else the one nearest you. */
+    var focused by mutableStateOf<String?>(null)
+
+    /**
+     * The vehicle whose card shows: the one tapped while it's still reported, else one still reporting
+     * before one that stopped, nearest to you first.
+     */
+    fun focusedVehicle(now: Instant = Instant.now()): LineVehicle? {
+        vehicles.firstOrNull { it.mapId == focused }?.let { return it }
+        val here = location.last.value
+        return vehicles.minWithOrNull(compareBy<LineVehicle>({ it.progress.freshness(now) == Freshness.STALE },
+            { v -> here?.let { com.maslul.app.data.GeoMath.distance(it, v.vehicle.point) } ?: 0.0 }))
+    }
+
+    /** Shows [mapId]'s card and keeps the map on it. */
+    fun followVehicle(mapId: String) {
+        focused = mapId
+        following = mapId
+    }
 
     init { load() }
 
     /** Follows the live vehicle running [journeyRef] on the map, if it's tracked. */
     fun follow(journeyRef: String?) {
         val v = vehicles.firstOrNull { journeyRef != null && it.vehicle.journeyRef == journeyRef } ?: return
-        following = v.mapId
+        followVehicle(v.mapId)
     }
 
     private fun load() {
@@ -173,6 +192,7 @@ class LineModel(nav: AppNav, route: LineRoute) : ScreenModel(nav) {
         route = r
         expanded = null
         following = null
+        focused = null
         load()
     }
 
@@ -330,25 +350,27 @@ private fun LineMap(model: LineModel, d: LineDetail, color: Color, now: Instant,
             },
             fitPoints = stops,
             fitKey = "${d.route.gtfsRouteId}-$fitTag",
-            contentPadding = PaddingValues(top = if (followed != null) 56.dp else 0.dp, bottom = bottomPadding),
+            contentPadding = PaddingValues(top = if (model.vehicles.isNotEmpty()) 72.dp else 0.dp, bottom = bottomPadding),
             focusVehicleId = followed?.mapId,
             onUserPan = { model.following = null },
-            onMarkerClick = { id -> if (model.vehicles.any { it.mapId == id }) model.following = id },
+            // Tapping a bus shows its card instead, and follows it.
+            onMarkerClick = { id -> if (model.vehicles.any { it.mapId == id }) model.followVehicle(id) },
             compassModifier = Modifier.padding(top = 64.dp, end = 12.dp),
         )
-        if (followed != null) {
+        // When the shown bus last reported, always in view: tapping another bus shows its own.
+        val shown = model.focusedVehicle(now)
+        if (shown != null) {
             LiveLocationCard(
-                S.liveLocationOf(d.route.label) + (followed.ride?.let { " · " + S.leftAt(Fmt.time(it.departure)) } ?: ""),
-                followed.vehicle.recordedAt,
-                Modifier.padding(horizontal = 60.dp, vertical = 8.dp).align(Alignment.TopCenter),
-                onClose = { model.following = null },
+                S.liveLocationOf(d.route.label) + (shown.ride?.let { " · " + S.leftAt(Fmt.time(it.departure)) } ?: ""),
+                shown.vehicle.recordedAt,
+                Modifier.padding(horizontal = 60.dp, vertical = 8.dp).align(Alignment.TopCenter).testTag("live_card"),
             )
         }
     }
 }
 
 /** Stable map id for a line's live vehicle. */
-private val LineVehicle.mapId: String get() = vehicle.vehicleRef ?: vehicle.journeyRef ?: "${vehicle.lineRef}-${vehicle.originDeparture}"
+internal val LineVehicle.mapId: String get() = vehicle.vehicleRef ?: vehicle.journeyRef ?: "${vehicle.lineRef}-${vehicle.originDeparture}"
 
 @Composable
 private fun StopsList(model: LineModel, d: LineDetail, color: Color, now: Instant) {
@@ -364,7 +386,7 @@ private fun StopsList(model: LineModel, d: LineDetail, color: Color, now: Instan
             Column {
                 // Vehicles approaching this stop (between stop i-1 and i).
                 byGap[i - 1]?.forEach { v ->
-                    VehicleRow(v, rail, color, d.route.label, d.route.mode, now) { model.following = v.mapId }
+                    VehicleRow(v, rail, color, d.route.label, d.route.mode, now) { model.followVehicle(v.mapId) }
                 }
                 TimelineRow(
                     above = if (i == 0) null else rail,

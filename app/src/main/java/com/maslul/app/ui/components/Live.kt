@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -139,8 +140,8 @@ fun ArrivalTime(
 }
 
 /**
- * Floating card over a map that follows one vehicle: "Updated 30s ago" ticking every second,
- * the live signal, and a note that the position refreshes by itself.
+ * Small floating card over a map for one vehicle: "Updated 30s ago" ticking every second and the
+ * live signal, with a note once it stops reporting.
  */
 @Composable
 fun LiveLocationCard(
@@ -148,24 +149,36 @@ fun LiveLocationCard(
     recordedAt: Instant,
     modifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null,
+    /** After the title, in [dueColor]: how long until it reaches your stop ("4 min"). */
+    due: String? = null,
+    dueColor: Color = Color.Unspecified,
 ) {
     val now = rememberNow()
     val f = Freshness.of(recordedAt, now)
     val x = LocalExtra.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 4.dp,
     ) {
-        Row(Modifier.padding(start = 12.dp, end = if (onClose != null) 0.dp else 12.dp, top = 8.dp, bottom = 8.dp),
+        Row(Modifier.padding(start = 10.dp, end = if (onClose != null) 0.dp else 12.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            LiveSignal(f, size = 16.dp)
-            Spacer(Modifier.width(10.dp))
+            LiveSignal(f, size = 14.dp)
+            Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f, fill = false)) {
-                Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    Fmt.ago(recordedAt, now) + " · " + if (f == Freshness.LIVE) S.refreshesAutomatically else S.notReporting,
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(title)
+                        if (due != null) {
+                            append(" · ")
+                            withStyle(androidx.compose.ui.text.SpanStyle(color = dueColor, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(due) }
+                        }
+                    },
+                    style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    Fmt.ago(recordedAt, now) + if (f == Freshness.LIVE) "" else " · " + S.notReporting,
                     style = MaterialTheme.typography.labelSmall.merge(Numeric),
                     color = if (f == Freshness.LIVE) x.subtle else x.stale,
                     maxLines = 1,

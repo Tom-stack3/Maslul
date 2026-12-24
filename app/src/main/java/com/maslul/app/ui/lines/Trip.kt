@@ -155,7 +155,7 @@ private fun TripBody(model: TripModel, trip: Leg, now: Instant) {
             fitPoints = remember(trip) { calls.map { it.point } },
             fitKey = trip.tripId,
             // Leave room for the live card at the top.
-            contentPadding = PaddingValues(top = if (following) 56.dp else 0.dp),
+            contentPadding = PaddingValues(top = if (following) 48.dp else 0.dp),
             focusVehicleId = VEHICLE_ID.takeIf { following },
             onUserPan = { model.following = false },
             compassAlignment = Alignment.BottomEnd,

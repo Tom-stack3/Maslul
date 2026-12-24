@@ -5,6 +5,7 @@ import com.maslul.app.data.Place
 import com.maslul.app.data.PlaceKind
 import com.maslul.app.ui.nav.canSwap
 import com.maslul.app.ui.nav.walkArrival
+import com.maslul.app.ui.nav.walkGoesFirst
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,5 +44,41 @@ class PlanningFieldsTest {
     @Test
     fun atATimeAskedForTheWalkGetsInWhenPlanned() {
         assertEquals(walk.end, walkArrival(walk, now, leavingNow = false))
+    }
+
+    private fun bus(startMin: Long, endMin: Long) = Itinerary("bus", now.plusSeconds(startMin * 60), now.plusSeconds(endMin * 60), 0, emptyList())
+
+    @Test
+    fun leavingNowAWalkSlowerThanTheBestBusGoesUnderIt() {
+        // Walking gets in at +21 min; the bus at +13.
+        assertFalse(walkGoesFirst(walk, bus(4, 13), now, leavingNow = true, arriveBy = false))
+    }
+
+    @Test
+    fun leavingNowAWalkAsQuickAsTheBestBusGoesFirst() {
+        assertTrue(walkGoesFirst(walk, bus(5, 21), now, leavingNow = true, arriveBy = false))
+        assertTrue(walkGoesFirst(walk, bus(10, 30), now, leavingNow = true, arriveBy = false))
+    }
+
+    @Test
+    fun withNothingElseTheWalkGoesFirst() {
+        assertTrue(walkGoesFirst(walk, null, now, leavingNow = true, arriveBy = false))
+    }
+
+    private val sat = Instant.parse("2026-12-26T15:00:00Z")
+    private fun busOnSat(startMin: Long, endMin: Long) = Itinerary("bus", sat.plusSeconds(startMin * 60), sat.plusSeconds(endMin * 60), 0, emptyList())
+
+    @Test
+    fun departingLaterAWalkGoesFirstOnlyIfItGetsInNoLater() {
+        // The walk planned for then gets in at 15:43 UTC.
+        assertTrue(walkGoesFirst(walk, busOnSat(30, 50), now, leavingNow = false, arriveBy = false))
+        assertFalse(walkGoesFirst(walk, busOnSat(25, 40), now, leavingNow = false, arriveBy = false))
+    }
+
+    @Test
+    fun arrivingByATimeAWalkGoesFirstOnlyIfYouLeaveNoEarlier() {
+        // The walk leaves at 15:22 UTC to get in on time.
+        assertTrue(walkGoesFirst(walk, busOnSat(15, 40), now, leavingNow = false, arriveBy = true))
+        assertFalse(walkGoesFirst(walk, busOnSat(28, 41), now, leavingNow = false, arriveBy = true))
     }
 }

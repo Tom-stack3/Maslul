@@ -350,7 +350,7 @@ private fun NextBuses(stop: String, buses: List<NextBus>, now: Instant) {
         buses.forEach { b ->
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LineBadge(simpleLine(b.leg).ifEmpty { s.mode(b.leg.mode) }, b.leg.mode, color = lineColor(b.leg), large = true)
+                LineBadge(b.leg.trainNumber ?: simpleLine(b.leg).ifEmpty { s.mode(b.leg.mode) }, b.leg.mode, color = lineColor(b.leg), large = true)
                 Spacer(Modifier.width(12.dp))
                 Text(comesText(s, b.time, now), fontSize = 24.sp, fontWeight = FontWeight.Bold,
                     color = if (b.isLive) x.live else MaterialTheme.colorScheme.onSurface)
@@ -387,7 +387,7 @@ private fun Rides(legs: List<Leg>) {
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(28.dp).align(Alignment.CenterVertically),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LineBadge(simpleLine(l).ifEmpty { s.mode(l.mode) }, l.mode, color = lineColor(l), large = true)
+            LineBadge(l.trainNumber ?: simpleLine(l).ifEmpty { s.mode(l.mode) }, l.mode, color = lineColor(l), large = true)
         }
     }
 }

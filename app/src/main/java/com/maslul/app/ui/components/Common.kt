@@ -157,6 +157,21 @@ fun LineBadge(
     }
 }
 
+/**
+ * The badge of a ride: its line number in the operator's colour, or for a train its number with
+ * the train icon (always shown, so a train's number isn't taken for a bus line).
+ */
+@Composable
+fun LineBadge(
+    leg: Leg,
+    modifier: Modifier = Modifier,
+    showIcon: Boolean = true,
+    large: Boolean = false,
+) = LineBadge(
+    leg.badgeLabel, leg.mode, modifier, color = lineColor(leg),
+    showIcon = showIcon || leg.trainNumber != null, large = large,
+)
+
 @Composable
 fun ModeDot(mode: TransitMode, size: Dp = 32.dp, color: Color = ModeColors.of(mode)) {
     Box(

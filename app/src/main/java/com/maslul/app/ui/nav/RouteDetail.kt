@@ -492,7 +492,7 @@ private fun RouteMap(model: RouteDetailModel, modifier: Modifier, padding: Paddi
     val chosen = itin.legs.map { it.rideKey }.toSet()
     val vehicles = model.liveBuses(now).map { (o, v) ->
         val c = lineColor(o)
-        MapVehicle(busId(o), v.point, v.bearing, if (o.rideKey in chosen) c else lerp(c, bg, 0.4f), o.lineLabel,
+        MapVehicle(busId(o), v.point, v.bearing, if (o.rideKey in chosen) c else lerp(c, bg, 0.4f), o.badgeLabel,
             faded = Freshness.of(v.recordedAt, now) == Freshness.STALE)
     }
     val followId = model.focusedBus(now)?.first?.let { busId(it) }?.takeIf { model.following }
@@ -773,7 +773,7 @@ private fun TransitSegment(model: RouteDetailModel, index: Int, leg: Leg, rail: 
             Modifier.clip(RoundedCornerShape(10.dp)).clickable { model.openTrip(leg) }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LineBadge(leg.lineLabel, leg.mode, color = lineColor(leg))
+            LineBadge(leg)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(leg.headsign?.let { S.toHeadsign(it) } ?: modeName(leg.mode), style = MaterialTheme.typography.bodyMedium,
@@ -871,7 +871,7 @@ private fun MissedRides(leg: Leg, rides: List<Leg>, modifier: Modifier = Modifie
             ) {
                 rides.forEach { o ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        LineBadge(o.lineLabel, o.mode, color = lineColor(o), showIcon = false)
+                        LineBadge(o, showIcon = false)
                         Spacer(Modifier.width(5.dp))
                         Text(
                             "${Fmt.time(o.start)} · +${Fmt.duration(o.start.epochSecond - leg.start.epochSecond)}",
@@ -933,7 +933,7 @@ private fun LineOptions(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(selected = chosen, onClick = { onChoose(o) }, modifier = Modifier.size(32.dp))
-                LineBadge(o.lineLabel, o.mode, color = color, showIcon = false)
+                LineBadge(o, showIcon = false)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(

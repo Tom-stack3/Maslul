@@ -404,6 +404,7 @@ class LegDto(
             alerts = alerts.map { listOf(it.headerText, it.descriptionText).filter(String::isNotBlank).joinToString(": ") }
                 .filter { it.isNotBlank() },
             agencyId = agencyId,
+            trainNumber = trainNumberOf(mode, headsign),
         )
     }
 
@@ -538,6 +539,7 @@ class StopTimeDto(
             stop = call,
             agencyId = agencyId,
             next = nextStops?.firstOrNull()?.toStopCall(),
+            trainNumber = trainNumberOf(mode, headsign),
         )
     }
 }

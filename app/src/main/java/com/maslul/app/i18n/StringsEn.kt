@@ -394,6 +394,11 @@ internal object English : Strings() {
         "• Maps: OpenFreeMap, © OpenStreetMap contributors.\n\n" +
         "Live arrival times are estimated from each vehicle's reported position and are typically 30–90 s behind real time."
     override val sourceCode = "Source code on GitHub"
+    override val updateApp = "Update to the latest version"
+    override val updateChecking = "Checking for a new version…"
+    override val updateLatest = "You have the latest version"
+    override fun updateDownloading(v: String) = "Version $v is downloading in your browser. Open it from there to install."
+    override val updateFailed = "Couldn't check for a new version. Check your connection and try again."
     override val madeBy = "Made with ♥ by Tommy and contributors"
     override val switchToSimpleQ = "Switch to Simple Maslul?"
     override val switchToSimpleBody = "Maslul becomes six big buttons and plain step-by-step directions, without maps, lines or stations. " +

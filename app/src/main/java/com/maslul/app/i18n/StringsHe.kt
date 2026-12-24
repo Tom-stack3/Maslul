@@ -416,6 +416,11 @@ internal object Hebrew : Strings() {
         "• מפות: OpenFreeMap, © תורמי OpenStreetMap.\n\n" +
         "זמני ההגעה בזמן אמת מוערכים לפי המיקום שכל רכב מדווח, ובדרך כלל מפגרים ב־30–90 שניות אחרי המציאות."
     override val sourceCode = "קוד המקור ב־GitHub"
+    override val updateApp = "עדכון לגרסה האחרונה"
+    override val updateChecking = "בודקים אם יש גרסה חדשה…"
+    override val updateLatest = "יש לך את הגרסה האחרונה"
+    override fun updateDownloading(v: String) = "גרסה $v יורדת בדפדפן. אפשר לפתוח אותה משם כדי להתקין."
+    override val updateFailed = "לא הצלחנו לבדוק אם יש גרסה חדשה. כדאי לבדוק את החיבור ולנסות שוב."
     override val madeBy = "נעשה באהבה ♥ על ידי Tommy ותורמים"
     override val switchToSimpleQ = "לעבור למסלול פשוט?"
     override val switchToSimpleBody = "מסלול הופכת לשישה כפתורים גדולים והוראות פשוטות צעד אחר צעד, בלי מפות, קווים ותחנות. " +

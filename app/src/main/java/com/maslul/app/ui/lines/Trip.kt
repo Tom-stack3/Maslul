@@ -114,7 +114,7 @@ fun TripScreen(model: TripModel) {
             Row(Modifier.statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { model.nav.pop() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, S.back) }
                 if (trip != null) {
-                    LineBadge(trip.lineLabel, trip.mode, color = lineColor(trip), large = true)
+                    LineBadge(trip, large = true)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(trip.headsign?.let { S.toHeadsign(it) } ?: "", style = MaterialTheme.typography.titleSmall, maxLines = 1,
@@ -150,7 +150,7 @@ private fun TripBody(model: TripModel, trip: Leg, now: Instant) {
                 MapMarker(c.point, color, if (i == board || i == alight || i == 0 || i == calls.lastIndex) MarkerKind.STOP else MarkerKind.STOP_SMALL)
             },
             vehicles = listOfNotNull(p?.let {
-                MapVehicle(VEHICLE_ID, it.vehicle.point, it.vehicle.bearing, color, trip.lineLabel, faded = it.freshness(now) == Freshness.STALE)
+                MapVehicle(VEHICLE_ID, it.vehicle.point, it.vehicle.bearing, color, trip.badgeLabel, faded = it.freshness(now) == Freshness.STALE)
             }),
             fitPoints = remember(trip) { calls.map { it.point } },
             fitKey = trip.tripId,

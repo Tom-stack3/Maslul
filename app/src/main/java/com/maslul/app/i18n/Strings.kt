@@ -344,6 +344,11 @@ abstract class Strings {
     abstract fun version(v: String): String
     abstract val aboutText: String
     abstract val sourceCode: String
+    abstract val updateApp: String
+    abstract val updateChecking: String
+    abstract val updateLatest: String
+    abstract fun updateDownloading(v: String): String
+    abstract val updateFailed: String
     abstract val madeBy: String
     abstract val switchToSimpleQ: String
     abstract val switchToSimpleBody: String

@@ -114,7 +114,7 @@ fun TripScreen(model: TripModel) {
             Row(Modifier.statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { model.nav.pop() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, S.back) }
                 if (trip != null) {
-                    LineBadge(trip.lineLabel, trip.mode, color = lineColor(trip), large = true)
+                    LineBadge(trip, large = true)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(trip.headsign?.let { S.toHeadsign(it) } ?: "", style = MaterialTheme.typography.titleSmall, maxLines = 1,

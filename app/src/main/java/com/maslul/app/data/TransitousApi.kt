@@ -539,6 +539,7 @@ class StopTimeDto(
             stop = call,
             agencyId = agencyId,
             next = nextStops?.firstOrNull()?.toStopCall(),
+            trainNumber = trainNumberOf(mode, headsign),
         )
     }
 }

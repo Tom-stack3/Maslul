@@ -207,7 +207,12 @@ data class Departure(
     val agencyId: String? = null,
     /** The trip's next stop after [stop], when it was asked for. */
     val next: StopCall? = null,
-)
+    /** A train's own number, as on [Leg.trainNumber]. */
+    val trainNumber: String? = null,
+) {
+    /** What the line badge says, as [Leg.badgeLabel]. */
+    val badgeLabel: String get() = trainNumber ?: lineLabel
+}
 
 /** One gtfs route (a direction/alternative of a line) from Stride. */
 @Serializable

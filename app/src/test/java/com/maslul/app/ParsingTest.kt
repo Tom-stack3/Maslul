@@ -138,6 +138,22 @@ class ParsingTest {
     }
 
     @Test
+    fun aStopBoardTrainShowsItsNumber() {
+        val json = """{"stopTimes":[
+            {"place":{"name":"A","lat":32.0,"lon":34.8,"scheduledDeparture":"2026-10-12T06:09:00Z"},"mode":"REGIONAL_RAIL",
+             "headsign":"161","tripTo":{"name":"B","lat":32.5,"lon":34.9},"tripId":"t1","routeShortName":""},
+            {"place":{"name":"A","lat":32.0,"lon":34.8,"scheduledDeparture":"2026-10-12T06:10:00Z"},"mode":"BUS",
+             "headsign":"C","tripId":"t2","routeShortName":"16"}]}"""
+        val (train, bus) = AppJson.decodeFromString(com.maslul.app.data.StopTimesDto.serializer(), json).stopTimes.map { it.toDomain()!! }
+        assertEquals("161", train.trainNumber)
+        assertEquals("161", train.badgeLabel)
+        assertEquals(S.mode(TransitMode.TRAIN), train.lineLabel)
+        assertEquals("B", train.headsign)
+        assertNull(bus.trainNumber)
+        assertEquals("16", bus.badgeLabel)
+    }
+
+    @Test
     fun readsTrainNumbersOnlyFromTrainHeadsigns() {
         assertEquals("409", trainNumberOf(TransitMode.TRAIN, " 409 "))
         assertNull(trainNumberOf(TransitMode.TRAIN, "B"))

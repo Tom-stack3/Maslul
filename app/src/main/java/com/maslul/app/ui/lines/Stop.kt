@@ -273,7 +273,7 @@ private fun BoardRow(g: BoardGroup, now: Instant, watched: Boolean, onTimeClick:
             .padding(horizontal = 20.dp, vertical = 12.dp).testTag("board_row:${d.tripId}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.widthIn(min = 64.dp)) { LineBadge(d.lineLabel, d.mode, color = lineColor(d)) }
+        Box(Modifier.widthIn(min = 64.dp)) { LineBadge(d.badgeLabel, d.mode, color = lineColor(d)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

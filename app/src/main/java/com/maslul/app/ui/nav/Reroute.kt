@@ -212,7 +212,7 @@ private fun OptionCard(o: RerouteOption, currentArrival: Instant?, now: Instant,
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 o.itinerary.transitLegs.forEachIndexed { i, l ->
                     if (i > 0) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(18.dp).align(Alignment.CenterVertically), tint = x.subtle)
-                    LineBadge(l.lineLabel, l.mode, color = lineColor(l))
+                    LineBadge(l)
                 }
             }
             o.stayOn?.let {

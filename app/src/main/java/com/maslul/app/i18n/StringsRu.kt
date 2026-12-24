@@ -418,6 +418,11 @@ internal object Russian : Strings() {
         "• Карты: OpenFreeMap, © участники OpenStreetMap.\n\n" +
         "Время прибытия онлайн рассчитывается по местоположению, которое передаёт каждый автобус, и обычно отстаёт на 30–90 секунд."
     override val sourceCode = "Исходный код на GitHub"
+    override val updateApp = "Обновить до последней версии"
+    override val updateChecking = "Ищем новую версию…"
+    override val updateLatest = "У вас последняя версия"
+    override fun updateDownloading(v: String) = "Версия $v скачивается в браузере. Откройте её оттуда, чтобы установить."
+    override val updateFailed = "Не удалось проверить новую версию. Проверьте подключение и попробуйте снова."
     override val madeBy = "Сделано с ♥ Tommy и участниками"
     override val switchToSimpleQ = "Перейти в Простой Маслул?"
     override val switchToSimpleBody = "Маслул превратится в шесть больших кнопок и простые пошаговые подсказки, без карт, линий и станций. " +

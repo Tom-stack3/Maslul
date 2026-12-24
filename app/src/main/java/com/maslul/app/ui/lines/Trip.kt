@@ -150,7 +150,7 @@ private fun TripBody(model: TripModel, trip: Leg, now: Instant) {
                 MapMarker(c.point, color, if (i == board || i == alight || i == 0 || i == calls.lastIndex) MarkerKind.STOP else MarkerKind.STOP_SMALL)
             },
             vehicles = listOfNotNull(p?.let {
-                MapVehicle(VEHICLE_ID, it.vehicle.point, it.vehicle.bearing, color, trip.lineLabel, faded = it.freshness(now) == Freshness.STALE)
+                MapVehicle(VEHICLE_ID, it.vehicle.point, it.vehicle.bearing, color, trip.badgeLabel, faded = it.freshness(now) == Freshness.STALE)
             }),
             fitPoints = remember(trip) { calls.map { it.point } },
             fitKey = trip.tripId,

@@ -459,7 +459,7 @@ private fun RouteMap(model: RouteDetailModel, modifier: Modifier, padding: Paddi
         Combine.shownOnMap(itin, i, now) { model.rideLive[it.rideKey] }.mapNotNull { o ->
             val v = model.rideLive[o.rideKey]?.vehicle ?: return@mapNotNull null
             val c = lineColor(o)
-            MapVehicle("v${o.rideKey}", v.point, v.bearing, if (o === leg) c else lerp(c, bg, 0.4f), o.lineLabel,
+            MapVehicle("v${o.rideKey}", v.point, v.bearing, if (o === leg) c else lerp(c, bg, 0.4f), o.badgeLabel,
                 faded = Freshness.of(v.recordedAt, now) == Freshness.STALE)
         }
     }

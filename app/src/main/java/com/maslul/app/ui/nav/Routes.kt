@@ -933,7 +933,7 @@ fun RoutesScreen(model: RoutesModel) {
                     WiderWalkNote(data.settings.maxWalkMinutes)
                 }
                 model.walkOnly?.let { w ->
-                    item(key = "walk") { WalkOnlyCard(w, now) { model.open(w) } }
+                    item(key = "walk") { WalkOnlyCard(w, now, leavingNow) { model.open(w) } }
                 }
                 items(itineraries, key = { it.id }) { itin ->
                     val tags = buildList {
@@ -1617,8 +1617,13 @@ fun LiveLine(
     }
 }
 
+/** When walking all the way gets you there: leaving now, a walk from now; at a time asked for, when the walk planned for it does. */
+internal fun walkArrival(walk: Itinerary, now: Instant, leavingNow: Boolean): Instant =
+    if (leavingNow) now.plusSeconds(walk.durationSec) else walk.end
+
 @Composable
-private fun WalkOnlyCard(itin: Itinerary, now: Instant, onClick: () -> Unit) {
+private fun WalkOnlyCard(itin: Itinerary, now: Instant, leavingNow: Boolean, onClick: () -> Unit) {
+    val arrive = walkArrival(itin, now, leavingNow)
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -1635,7 +1640,7 @@ private fun WalkOnlyCard(itin: Itinerary, now: Instant, onClick: () -> Unit) {
                 Text(S.walkDuration(Fmt.duration(itin.durationSec)), style = MaterialTheme.typography.titleMedium)
                 Text(Fmt.distance(itin.walkMeters), style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.subtle)
             }
-            Text(S.arrive(Fmt.time(now.plusSeconds(itin.durationSec))), style = MaterialTheme.typography.bodyMedium.merge(Numeric))
+            Text(S.arrive(Fmt.time(arrive)), style = MaterialTheme.typography.bodyMedium.merge(Numeric))
         }
     }
 }

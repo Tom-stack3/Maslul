@@ -420,7 +420,7 @@ internal object Hebrew : Strings() {
     override val updateApp = "עדכון לגרסה האחרונה"
     override val updateChecking = "בודקים אם יש גרסה חדשה…"
     override val updateLatest = "יש לך את הגרסה האחרונה"
-    override fun updateDownloading(v: String) = "מוריד את גרסה $v. ההתקנה תיפתח כשההורדה תסתיים."
+    override fun updateDownloading(v: String) = "גרסה $v יורדת בדפדפן. אפשר לפתוח אותה משם כדי להתקין."
     override val updateFailed = "לא הצלחנו לבדוק אם יש גרסה חדשה. כדאי לבדוק את החיבור ולנסות שוב."
     override val madeBy = "נעשה באהבה ♥ על ידי Tommy ותורמים"
     override val switchToSimpleQ = "לעבור למסלול פשוט?"

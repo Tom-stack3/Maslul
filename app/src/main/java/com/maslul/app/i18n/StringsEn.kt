@@ -398,7 +398,7 @@ internal object English : Strings() {
     override val updateApp = "Update to the latest version"
     override val updateChecking = "Checking for a new version…"
     override val updateLatest = "You have the latest version"
-    override fun updateDownloading(v: String) = "Downloading version $v. The installer opens when it's done."
+    override fun updateDownloading(v: String) = "Version $v is downloading in your browser. Open it from there to install."
     override val updateFailed = "Couldn't check for a new version. Check your connection and try again."
     override val madeBy = "Made with ♥ by Tommy and contributors"
     override val switchToSimpleQ = "Switch to Simple Maslul?"

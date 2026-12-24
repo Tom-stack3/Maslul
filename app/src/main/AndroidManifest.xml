@@ -13,8 +13,6 @@
     <!-- Trip alerts: on time when the user allows it, and set again after a restart. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- "Update to the latest version" opens the installer on the APK it downloaded. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".MaslulApp"

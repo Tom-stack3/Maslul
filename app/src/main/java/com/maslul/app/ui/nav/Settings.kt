@@ -36,8 +36,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.ui.platform.LocalContext
-import android.content.Context
+import androidx.compose.material.icons.rounded.CheckCircle
 import com.maslul.app.data.Updates
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -120,7 +119,7 @@ class SettingsModel(nav: AppNav) : ScreenModel(nav) {
     var update by mutableStateOf(Update.IDLE)
     var updateVersion by mutableStateOf<String?>(null)
 
-    fun updateApp(context: Context) {
+    fun updateApp(open: (String) -> Unit) {
         if (update == Update.CHECKING || update == Update.DOWNLOADING) return
         update = Update.CHECKING
         scope.launch {
@@ -128,7 +127,7 @@ class SettingsModel(nav: AppNav) : ScreenModel(nav) {
             update = when {
                 release == null -> Update.FAILED
                 !Updates.isNewer(release.version, BuildConfig.VERSION_NAME) -> Update.LATEST
-                else -> runCatching { Updates.download(context, release, "${S.appName} ${release.version}") }
+                else -> runCatching { open(release.apkUrl) }
                     .fold({ updateVersion = release.version; Update.DOWNLOADING }, { Update.FAILED })
             }
         }
@@ -315,9 +314,16 @@ fun SettingsScreen(model: SettingsModel) {
                 Spacer(Modifier.width(8.dp))
                 Text(S.sourceCode)
             }
-            val context = LocalContext.current
-            TextButton(
-                onClick = { model.updateApp(context) },
+            // Once it's known there's nothing newer, that takes the button's place.
+            if (model.update == SettingsModel.Update.LATEST) Row(
+                Modifier.padding(horizontal = 20.dp, vertical = 12.dp).testTag("update_latest"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.CheckCircle, null, Modifier.size(18.dp), tint = LocalExtra.current.subtle)
+                Spacer(Modifier.width(8.dp))
+                Text(S.updateLatest, style = MaterialTheme.typography.labelLarge, color = LocalExtra.current.subtle)
+            } else TextButton(
+                onClick = { model.updateApp(uri::openUri) },
                 enabled = model.update != SettingsModel.Update.CHECKING,
                 modifier = Modifier.padding(horizontal = 8.dp).testTag("update_app"),
             ) {
@@ -326,9 +332,8 @@ fun SettingsScreen(model: SettingsModel) {
                 Text(S.updateApp)
             }
             val updateNote = when (model.update) {
-                SettingsModel.Update.IDLE -> null
+                SettingsModel.Update.IDLE, SettingsModel.Update.LATEST -> null
                 SettingsModel.Update.CHECKING -> S.updateChecking
-                SettingsModel.Update.LATEST -> S.updateLatest
                 SettingsModel.Update.DOWNLOADING -> S.updateDownloading(model.updateVersion.orEmpty())
                 SettingsModel.Update.FAILED -> S.updateFailed
             }

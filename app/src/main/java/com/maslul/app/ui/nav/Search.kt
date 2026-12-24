@@ -77,6 +77,9 @@ import com.maslul.app.i18n.S
 
 enum class SearchField { FROM, TO }
 
+/** Whether From and To can trade places: a trip from the bus you're on can't, the bus isn't a place to go to. */
+internal fun canSwap(from: Place?, to: Place?) = from?.kind != PlaceKind.ON_BOARD && to?.kind != PlaceKind.ON_BOARD
+
 /** A chosen place's name as field text; "Current location" isn't text to edit, so it leaves the field empty. */
 private fun fieldText(p: Place?): TextFieldValue {
     val name = p?.takeIf { it.kind != PlaceKind.CURRENT_LOCATION }?.name.orEmpty()
@@ -149,7 +152,10 @@ class SearchModel(
         }
     }
 
+    val canSwap: Boolean get() = canSwap(from, to)
+
     fun swap() {
+        if (!canSwap) return
         val f = from; from = to; to = f
         val ft = fromText; fromText = toText; toText = ft
     }
@@ -216,7 +222,7 @@ fun SearchScreen(model: SearchModel) {
                         )
                     }
                     if (!model.single) {
-                        IconButton(onClick = model::swap) { Icon(Icons.Rounded.SwapVert, S.swap) }
+                        IconButton(onClick = model::swap, enabled = model.canSwap) { Icon(Icons.Rounded.SwapVert, S.swap) }
                     } else {
                         Spacer(Modifier.width(12.dp))
                     }

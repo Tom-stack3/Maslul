@@ -932,8 +932,12 @@ fun RoutesScreen(model: RoutesModel) {
                 if (model.widerWalk.isNotEmpty()) item(key = "wider") {
                     WiderWalkNote(data.settings.maxWalkMinutes)
                 }
-                model.walkOnly?.let { w ->
-                    item(key = "walk") { WalkOnlyCard(w, now) { model.open(w) } }
+                val walk = model.walkOnly
+                val arriveBy = !leavingNow && model.timeMode == TimeMode.ARRIVE
+                val walkFirst = walk != null &&
+                    walkGoesFirst(walk, itineraries.firstOrNull()?.let(expectedOf), now, leavingNow, arriveBy)
+                if (walk != null && walkFirst) {
+                    item(key = "walk") { WalkOnlyCard(walk, now, leavingNow) { model.open(walk) } }
                 }
                 items(itineraries, key = { it.id }) { itin ->
                     val tags = buildList {
@@ -951,6 +955,10 @@ fun RoutesScreen(model: RoutesModel) {
                     val risk = model.riskiest(expectedOf(itin))
                     ItineraryCard(itin, model.live[itin.id], now, tags, risk, risk?.let(model::nextIfMissed),
                         model.rideLive, onLiveClick = { model.openLive(itin) }, onBoardTripId = model.onBoardTripId) { model.open(itin) }
+                }
+                // Slower than the best way: still offered, under the ways that beat it.
+                if (walk != null && !walkFirst) {
+                    item(key = "walk") { WalkOnlyCard(walk, now, leavingNow) { model.open(walk) } }
                 }
                 if (model.canPage) item {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -1617,8 +1625,23 @@ fun LiveLine(
     }
 }
 
+/** When walking all the way gets you there: leaving now, a walk from now; at a time asked for, when the walk planned for it does. */
+internal fun walkArrival(walk: Itinerary, now: Instant, leavingNow: Boolean): Instant =
+    if (leavingNow) now.plusSeconds(walk.durationSec) else walk.end
+
+/**
+ * Whether walking all the way goes above the ways by bus or train: when it's as good as [best] (the top
+ * one, as expected to run), or nothing else was found. As good is getting there no later; with "Arrive
+ * by", leaving no earlier.
+ */
+internal fun walkGoesFirst(walk: Itinerary, best: Itinerary?, now: Instant, leavingNow: Boolean, arriveBy: Boolean): Boolean {
+    if (best == null) return true
+    return if (arriveBy) !walk.start.isBefore(best.start) else !walkArrival(walk, now, leavingNow).isAfter(best.end)
+}
+
 @Composable
-private fun WalkOnlyCard(itin: Itinerary, now: Instant, onClick: () -> Unit) {
+private fun WalkOnlyCard(itin: Itinerary, now: Instant, leavingNow: Boolean, onClick: () -> Unit) {
+    val arrive = walkArrival(itin, now, leavingNow)
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -1635,7 +1658,7 @@ private fun WalkOnlyCard(itin: Itinerary, now: Instant, onClick: () -> Unit) {
                 Text(S.walkDuration(Fmt.duration(itin.durationSec)), style = MaterialTheme.typography.titleMedium)
                 Text(Fmt.distance(itin.walkMeters), style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.subtle)
             }
-            Text(S.arrive(Fmt.time(now.plusSeconds(itin.durationSec))), style = MaterialTheme.typography.bodyMedium.merge(Numeric))
+            Text(S.arrive(Fmt.time(arrive)), style = MaterialTheme.typography.bodyMedium.merge(Numeric))
         }
     }
 }

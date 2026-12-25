@@ -1,5 +1,6 @@
 package com.maslul.app.ui.lines
 
+import com.maslul.app.ui.components.userLocation
 import androidx.compose.foundation.layout.size
 import com.maslul.app.ui.nav.rideName
 import com.maslul.app.live.BusWatches
@@ -199,7 +200,7 @@ private fun StopBody(model: StopModel, groups: List<BoardGroup>, now: Instant) {
                 TransitMap(
                     Modifier.fillMaxSize(),
                     markers = listOf(MapMarker(model.place.point, ModeColors.Bus, MarkerKind.STOP, model.place.stopId)),
-                    user = model.location.last.collectAsState().value,
+                    user = userLocation(model.location).value,
                     initialCenter = model.place.point,
                     initialZoom = 16.0,
                     // The stop stays in the middle of what's in view: above the sheet, or the whole map.

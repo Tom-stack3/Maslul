@@ -1,5 +1,7 @@
 package com.maslul.app.ui.nav
 
+import com.maslul.app.ui.components.userLocation
+import com.maslul.app.ui.components.MyLocationButton
 import androidx.compose.material3.Switch
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,7 +51,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
@@ -411,14 +413,7 @@ fun RouteDetailScreen(model: RouteDetailModel) {
                         onClick = { scope.launch { if (mapOnly) sheet.partialExpand() else sheet.hide() } },
                         modifier = Modifier.testTag("map_expand"),
                     ) { Icon(if (mapOnly) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (mapOnly) S.showDetails else S.expandMap) }
-                    FilledTonalIconButton(
-                        onClick = {
-                            // Jump to the last fix right away, then to a fresh one.
-                            model.location.last.value?.let { mapController.moveTo(it, 15.5) }
-                            model.scope.launch { model.location.current()?.let { mapController.moveTo(it, 15.5) } }
-                        },
-                        modifier = Modifier.testTag("map_my_location"),
-                    ) { Icon(Icons.Rounded.MyLocation, S.myLocation, tint = MaterialTheme.colorScheme.primary) }
+                    MyLocationButton(model.location, mapController) { model.following = false }
                 }
                 // When the shown bus last reported, always in view: tapping another bus shows its own.
                 val cardNow = rememberNow(10_000)
@@ -454,7 +449,7 @@ fun RouteDetailScreen(model: RouteDetailModel) {
 @Composable
 private fun RouteMap(model: RouteDetailModel, modifier: Modifier, padding: PaddingValues, controller: MapController, fitTag: Boolean) {
     val x = LocalExtra.current
-    val user by model.location.last.collectAsState()
+    val user by userLocation(model.location)
     val itin = model.itinerary
     val lines = remember(itin, x.isDark) {
         itin.legs.map { l ->
@@ -1003,7 +998,7 @@ fun LiveStatusChip(live: LiveCall?, leg: Leg, now: Instant, onClick: (() -> Unit
         Text(text, style = MaterialTheme.typography.labelMedium, color = color)
         if (tappable) {
             Spacer(Modifier.width(6.dp))
-            Icon(Icons.Rounded.MyLocation, null, tint = color, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Map, null, tint = color, modifier = Modifier.size(16.dp))
         }
     }
 }

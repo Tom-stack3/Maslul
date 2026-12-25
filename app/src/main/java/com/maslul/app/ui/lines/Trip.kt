@@ -1,5 +1,25 @@
 package com.maslul.app.ui.lines
 
+import kotlinx.coroutines.launch
+import com.maslul.app.data.StopCall
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.rememberStandardBottomSheetState
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.foundation.layout.BoxWithConstraints
+import com.maslul.app.ui.components.MapController
+import com.maslul.app.ui.components.userLocation
+import com.maslul.app.ui.components.MyLocationButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -20,7 +40,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -132,17 +152,50 @@ fun TripScreen(model: TripModel) {
     }
 }
 
+/** The map, with the stops in a sheet over it that can be dragged down (or hidden) to enlarge the map, as on a line. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TripBody(model: TripModel, trip: Leg, now: Instant) {
-    val x = LocalExtra.current
-    val color = lineColor(trip)
     val calls = remember(trip) { listOf(trip.from) + trip.intermediateStops + trip.to }
-    val p = model.progress
     val board = calls.indexOfFirst { it.stopId != null && it.stopId == model.boardStopId }
     val alight = calls.indexOfFirst { it.stopId != null && it.stopId == model.alightStopId }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val peek = maxHeight * 0.68f
+        val scaffold = rememberBottomSheetScaffoldState(
+            // Dragging the sheet all the way down shows the map on its own.
+            bottomSheetState = rememberStandardBottomSheetState(initialValue = SheetValue.PartiallyExpanded, skipHiddenState = false),
+        )
+        val sheet = scaffold.bottomSheetState
+        val mapOnly = sheet.currentValue == SheetValue.Hidden && sheet.targetValue == SheetValue.Hidden
+        // Following the vehicle needs the map in view.
+        LaunchedEffect(model.following) {
+            if (model.following && sheet.currentValue == SheetValue.Expanded) sheet.partialExpand()
+        }
+        BottomSheetScaffold(
+            scaffoldState = scaffold,
+            sheetPeekHeight = peek,
+            sheetShadowElevation = 12.dp,
+            sheetContainerColor = MaterialTheme.colorScheme.surface,
+            sheetContent = {
+                Column(Modifier.fillMaxSize()) { TripStops(model, trip, calls, board, alight, now) }
+            },
+        ) { TripMap(model, trip, calls, board, alight, now, sheet, mapOnly, peek) }
+    }
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TripMap(
+    model: TripModel, trip: Leg, calls: List<StopCall>, board: Int, alight: Int, now: Instant,
+    sheet: SheetState, mapOnly: Boolean, peek: Dp,
+) {
+    val color = lineColor(trip)
+    val p = model.progress
+    val scope = rememberCoroutineScope()
     val following = model.following && p != null
-    Box(Modifier.fillMaxWidth().height(230.dp)) {
+    val user by userLocation(model.location)
+    val controller = remember { MapController() }
+    Box(Modifier.fillMaxSize()) {
         TransitMap(
             Modifier.fillMaxSize(),
             lines = listOf(MapLine(trip.geometry.ifEmpty { calls.map { it.point } }, color, 5f)),
@@ -152,24 +205,49 @@ private fun TripBody(model: TripModel, trip: Leg, now: Instant) {
             vehicles = listOfNotNull(p?.let {
                 MapVehicle(VEHICLE_ID, it.vehicle.point, it.vehicle.bearing, color, trip.badgeLabel, faded = it.freshness(now) == Freshness.STALE)
             }),
+            user = user,
+            controller = controller,
             fitPoints = remember(trip) { calls.map { it.point } },
-            fitKey = trip.tripId,
+            fitKey = "${trip.tripId}-$mapOnly",
             // Leave room for the live card at the top.
-            contentPadding = PaddingValues(top = if (following) 48.dp else 0.dp),
+            contentPadding = PaddingValues(top = if (following) 48.dp else 0.dp, bottom = if (mapOnly) 72.dp else peek),
             focusVehicleId = VEHICLE_ID.takeIf { following },
             onUserPan = { model.following = false },
-            compassAlignment = Alignment.BottomEnd,
-            compassModifier = Modifier.padding(8.dp),
+            compassModifier = Modifier.padding(top = 112.dp, end = 12.dp),
         )
+        Column(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+            FilledTonalIconButton(
+                onClick = { scope.launch { if (mapOnly) sheet.partialExpand() else sheet.hide() } },
+                modifier = Modifier.testTag("trip_map_expand"),
+            ) { Icon(if (mapOnly) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (mapOnly) S.showStops else S.expandMap) }
+            MyLocationButton(model.location, controller) { model.following = false }
+        }
+        if (mapOnly) {
+            ExtendedFloatingActionButton(
+                onClick = { scope.launch { sheet.partialExpand() } },
+                icon = { Icon(Icons.Rounded.ExpandLess, null) },
+                text = { Text(S.stops) },
+                containerColor = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+            )
+        }
         if (following) {
             LiveLocationCard(
                 S.liveLocationOf(trip.lineLabel),
                 p!!.vehicle.recordedAt,
-                Modifier.padding(8.dp).align(Alignment.TopCenter),
+                Modifier.padding(horizontal = 60.dp, vertical = 8.dp).align(Alignment.TopCenter),
                 onClose = { model.following = false },
             )
         }
     }
+}
+
+/** How live the trip is, then every stop with its times. */
+@Composable
+private fun TripStops(model: TripModel, trip: Leg, calls: List<StopCall>, board: Int, alight: Int, now: Instant) {
+    val x = LocalExtra.current
+    val color = lineColor(trip)
+    val p = model.progress
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
             .clickable(enabled = p != null, onClickLabel = S.showOnMap) { model.following = true }
@@ -188,7 +266,7 @@ private fun TripBody(model: TripModel, trip: Leg, now: Instant) {
                 modifier = Modifier.weight(1f),
             )
             if (!model.following) {
-                Icon(Icons.Rounded.MyLocation, S.showOnMap, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Map, S.showOnMap, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
             }
         } else {

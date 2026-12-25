@@ -1,5 +1,6 @@
 package com.maslul.app.ui.nav
 
+import com.maslul.app.ui.components.userLocation
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -107,6 +108,8 @@ import com.maslul.app.ui.lines.StopModel
 import com.maslul.app.ui.theme.LocalExtra
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.maslul.app.i18n.S
 import com.maslul.app.i18n.shownName
@@ -195,7 +198,7 @@ class NavHomeModel(nav: AppNav) : ScreenModel(nav) {
 @Composable
 fun NavHomeScreen(model: NavHomeModel) {
     val data by model.store.data.collectAsState()
-    val user by model.location.last.collectAsState()
+    val user by userLocation(model.location)
     val controller = remember { MapController() }
     var askedPermission by remember { mutableStateOf(false) }
 
@@ -204,7 +207,11 @@ fun NavHomeScreen(model: NavHomeModel) {
     }
     LaunchedEffect(Unit) {
         if (model.location.hasPermission()) {
-            model.location.current()?.let { if (user == null) controller.moveTo(it, 15.0) }
+            // Opened before it's known where the user is: there as soon as it is, whichever way it's found.
+            if (model.location.last.value == null) {
+                launch { model.location.current() }
+                controller.moveTo(model.location.last.filterNotNull().first(), 15.0)
+            }
         } else if (!askedPermission) {
             askedPermission = true
             permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))

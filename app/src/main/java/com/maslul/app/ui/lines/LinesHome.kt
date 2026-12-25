@@ -1,5 +1,6 @@
 package com.maslul.app.ui.lines
 
+import kotlinx.coroutines.ensureActive
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,11 +103,13 @@ class LinesHomeModel(nav: AppNav) : ScreenModel(nav) {
         job?.cancel()
         if (!showsResults) { results = emptyList(); loading = false; error = null; return }
         job = scope.launch {
-            if (debounce) delay(350)
             loading = true
             error = null
-            runCatching { repo.searchLines(query, mode) }
-                .onSuccess { results = it }
+            if (debounce) delay(350)
+            val found = runCatching { repo.searchLines(query, mode) }
+            // Stopped for a newer search: that isn't a failure to show.
+            ensureActive()
+            found.onSuccess { results = it }
                 .onFailure { error = S.errLoadLines; results = emptyList() }
             loading = false
         }

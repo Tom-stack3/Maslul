@@ -1,5 +1,6 @@
 package com.maslul.app.ui.nav
 
+import kotlinx.coroutines.ensureActive
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -59,14 +60,18 @@ class PickOnMapModel(nav: AppNav, val onPicked: (Place) -> Unit) : ScreenModel(n
         job = scope.launch {
             resolving = true
             delay(250)
-            label = repo.reverseGeocode(p)
+            val found = repo.reverseGeocode(p)
+            // The map moved on meanwhile: this is the last spot's address.
+            ensureActive()
+            label = found
             resolving = false
         }
     }
 
     fun confirm() {
         val c = center ?: return
-        val l = label
+        // Still looking the spot up: what's known is the address of the one before.
+        val l = label.takeUnless { resolving }
         onPicked(
             Place(
                 name = l?.name ?: S.pinnedLocation,

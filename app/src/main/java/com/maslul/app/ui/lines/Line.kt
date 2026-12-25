@@ -1,5 +1,8 @@
 package com.maslul.app.ui.lines
 
+import com.maslul.app.ui.components.MapController
+import com.maslul.app.ui.components.userLocation
+import com.maslul.app.ui.components.MyLocationButton
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -292,6 +295,7 @@ private fun LineBody(model: LineModel, d: LineDetail, color: Color, now: Instant
         val sheet = scaffold.bottomSheetState
         val mapOnly = sheet.currentValue == SheetValue.Hidden && sheet.targetValue == SheetValue.Hidden
         val scope = rememberCoroutineScope()
+        val controller = remember { MapController() }
         // Following a vehicle needs the map in view.
         LaunchedEffect(model.following) {
             if (model.following != null && sheet.currentValue == SheetValue.Expanded) sheet.partialExpand()
@@ -313,11 +317,14 @@ private fun LineBody(model: LineModel, d: LineDetail, color: Color, now: Instant
             },
         ) {
             Box(Modifier.fillMaxSize()) {
-                LineMap(model, d, color, now, bottomPadding = if (mapOnly) 72.dp else peek, fitTag = mapOnly)
-                FilledTonalIconButton(
-                    onClick = { scope.launch { if (mapOnly) sheet.partialExpand() else sheet.hide() } },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("line_map_expand"),
-                ) { Icon(if (mapOnly) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (mapOnly) S.showStops else S.expandMap) }
+                LineMap(model, d, color, now, controller, bottomPadding = if (mapOnly) 72.dp else peek, fitTag = mapOnly)
+                Column(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                    FilledTonalIconButton(
+                        onClick = { scope.launch { if (mapOnly) sheet.partialExpand() else sheet.hide() } },
+                        modifier = Modifier.testTag("line_map_expand"),
+                    ) { Icon(if (mapOnly) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (mapOnly) S.showStops else S.expandMap) }
+                    MyLocationButton(model.location, controller) { model.following = null }
+                }
                 if (mapOnly) {
                     ExtendedFloatingActionButton(
                         onClick = { scope.launch { sheet.partialExpand() } },
@@ -333,8 +340,9 @@ private fun LineBody(model: LineModel, d: LineDetail, color: Color, now: Instant
 }
 
 @Composable
-private fun LineMap(model: LineModel, d: LineDetail, color: Color, now: Instant, bottomPadding: Dp, fitTag: Boolean) {
+private fun LineMap(model: LineModel, d: LineDetail, color: Color, now: Instant, controller: MapController, bottomPadding: Dp, fitTag: Boolean) {
     val stops = remember(d) { d.stops.map { GeoPoint(it.lat, it.lon) } }
+    val user by userLocation(model.location)
     // Keep following only while that vehicle is still reported.
     val followed = model.vehicles.firstOrNull { it.mapId == model.following }
     Box(Modifier.fillMaxSize()) {
@@ -348,6 +356,8 @@ private fun LineMap(model: LineModel, d: LineDetail, color: Color, now: Instant,
                 MapVehicle(it.mapId, it.vehicle.point, it.vehicle.bearing, color, d.route.label,
                     faded = it.progress.freshness(now) == Freshness.STALE)
             },
+            user = user,
+            controller = controller,
             fitPoints = stops,
             fitKey = "${d.route.gtfsRouteId}-$fitTag",
             contentPadding = PaddingValues(top = if (model.vehicles.isNotEmpty()) 72.dp else 0.dp, bottom = bottomPadding),
@@ -355,7 +365,7 @@ private fun LineMap(model: LineModel, d: LineDetail, color: Color, now: Instant,
             onUserPan = { model.following = null },
             // Tapping a bus shows its card instead, and follows it.
             onMarkerClick = { id -> if (model.vehicles.any { it.mapId == id }) model.followVehicle(id) },
-            compassModifier = Modifier.padding(top = 64.dp, end = 12.dp),
+            compassModifier = Modifier.padding(top = 112.dp, end = 12.dp),
         )
         // When the shown bus last reported, always in view: tapping another bus shows its own.
         val shown = model.focusedVehicle(now)

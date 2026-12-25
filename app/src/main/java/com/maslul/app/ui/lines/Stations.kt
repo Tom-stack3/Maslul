@@ -1,5 +1,6 @@
 package com.maslul.app.ui.lines
 
+import kotlinx.coroutines.ensureActive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -61,13 +62,14 @@ class StationsHomeModel(nav: AppNav) : ScreenModel(nav) {
         job?.cancel()
         if (q.isBlank()) { results = emptyList(); loading = false; error = null; return }
         job = scope.launch {
-            delay(350)
             loading = true
             error = null
-            runCatching { repo.searchStops(q.trim(), location.last.value) }
-                .onSuccess { results = it }
+            delay(350)
+            val found = runCatching { repo.searchStops(q.trim(), location.last.value) }
+            // Stopped for a newer search: that isn't a failure to show.
+            ensureActive()
+            found.onSuccess { results = it }
                 .onFailure {
-                    if (it is CancellationException) throw it
                     error = S.errSearchStations
                     results = emptyList()
                 }

@@ -1,5 +1,6 @@
 package com.maslul.app.ui.nav
 
+import com.maslul.app.ui.components.SegmentedRow
 import androidx.compose.material.icons.rounded.Home
 import com.maslul.app.data.GeoMath
 import androidx.compose.animation.animateContentSize
@@ -63,7 +64,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -1679,7 +1679,7 @@ fun TimeSheet(mode: TimeMode, time: ZonedDateTime?, onDismiss: () -> Unit, onApp
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text(S.whenQ, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(16.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SegmentedRow(Modifier.fillMaxWidth()) {
                 listOf(TimeMode.DEPART to S.departAtTab, TimeMode.ARRIVE to S.arriveByTab).forEachIndexed { i, (m, l) ->
                     SegmentedButton(
                         selected = sel == m,
@@ -1761,7 +1761,7 @@ fun OptionsSheet(model: ScreenModel, onDismiss: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(S.walkingSpeed, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SegmentedRow(Modifier.fillMaxWidth()) {
                 WalkSpeed.entries.forEachIndexed { i, w ->
                     SegmentedButton(
                         selected = s.walkSpeed == w,
@@ -1775,7 +1775,7 @@ fun OptionsSheet(model: ScreenModel, onDismiss: () -> Unit) {
             Text(S.preferRailHint, style = MaterialTheme.typography.bodySmall,
                 color = LocalExtra.current.subtle)
             Spacer(Modifier.height(8.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("rail_preference")) {
+            SegmentedRow(Modifier.fillMaxWidth().testTag("rail_preference")) {
                 RailPreference.entries.forEachIndexed { i, r ->
                     SegmentedButton(
                         selected = s.railPreference == r,

@@ -1,5 +1,6 @@
 package com.maslul.app.ui.components
 
+import androidx.compose.runtime.SideEffect
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -90,9 +91,21 @@ data class MapVehicle(
 /** Lets a screen move the camera imperatively (e.g. "my location" button). */
 class MapController {
     internal var map: MapLibreMap? = null
+        set(m) {
+            field = m
+            // Asked to move before the map was ready: go straight there.
+            if (m != null) wanted?.let { (p, zoom) -> m.moveCamera(CameraUpdateFactory.newCameraPosition(camera(p, zoom))) }
+            wanted = null
+        }
+    private var wanted: Pair<GeoPoint, Double>? = null
+    /** What covers the map's edges (left, top, right, bottom, in px): places are centred in what's left in view. */
+    internal var padding = DoubleArray(4)
     fun moveTo(p: GeoPoint, zoom: Double = 15.5) {
-        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), zoom), 600)
+        val m = map ?: run { wanted = p to zoom; return }
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(camera(p, zoom)), 600)
     }
+    private fun camera(p: GeoPoint, zoom: Double) =
+        CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(zoom).padding(padding).build()
     val center: GeoPoint? get() = map?.cameraPosition?.target?.let { GeoPoint(it.latitude, it.longitude) }
 }
 
@@ -142,6 +155,16 @@ fun TransitMap(
     var tilt by remember { mutableStateOf(0f) }
     /** Which way the phone faces, shown as a cone on the user's dot. */
     val heading = rememberHeading(enabled = user != null, at = user)
+
+    val edges = with(density) {
+        doubleArrayOf(
+            contentPadding.calculateLeftPadding(layoutDir).toPx().toDouble(),
+            contentPadding.calculateTopPadding().toPx().toDouble(),
+            contentPadding.calculateRightPadding(layoutDir).toPx().toDouble(),
+            contentPadding.calculateBottomPadding().toPx().toDouble(),
+        )
+    }
+    SideEffect { controller?.padding = edges }
 
     val mapView = remember {
         MapView(context).apply { onCreate(null) }
@@ -264,7 +287,7 @@ fun TransitMap(
     // Follow the focused vehicle: zoom in on it once, then pan along as its position refreshes.
     val focused = vehicles.firstOrNull { it.id == focusVehicleId }
     var followed by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(map, style != null, focusVehicleId, focused?.point) {
+    LaunchedEffect(map, style != null, focusVehicleId, focused?.point, contentPadding) {
         val m = map ?: return@LaunchedEffect
         if (style == null) return@LaunchedEffect
         val p = focused?.point
@@ -274,18 +297,10 @@ fun TransitMap(
         }
         val first = followed != focusVehicleId
         followed = focusVehicleId
-        val pad = with(density) {
-            doubleArrayOf(
-                contentPadding.calculateStartPadding(layoutDir).toPx().toDouble(),
-                contentPadding.calculateTopPadding().toPx().toDouble(),
-                contentPadding.calculateEndPadding(layoutDir).toPx().toDouble(),
-                contentPadding.calculateBottomPadding().toPx().toDouble(),
-            )
-        }
         val camera = CameraPosition.Builder()
             .target(LatLng(p.lat, p.lon))
             .zoom(if (first) maxOf(m.cameraPosition.zoom, 15.5) else m.cameraPosition.zoom)
-            .padding(pad)
+            .padding(edges)
             .build()
         m.animateCamera(CameraUpdateFactory.newCameraPosition(camera), if (first) 700 else 1400)
     }

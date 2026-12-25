@@ -122,12 +122,15 @@ private val AppTypography = Typography().run {
 val Numeric = TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
+fun ThemeMode.isDark(): Boolean = when (this) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+@Composable
 fun MaslulTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
-    val dark = when (mode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
+    val dark = mode.isDark()
     val extra = if (dark) {
         Extra(Color(0xFF3DD68C), Color(0xFFFF6B6B), Color(0xFF6EA8FF), Color(0xFF7D8696), Color(0xFF9AA3B2), Color(0x1FFFFFFF), true,
             stale = Color(0xFFF5B942))

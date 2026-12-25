@@ -45,6 +45,18 @@ class StrideApi(private val base: String = "https://open-bus-stride-api.hasadna.
         return Http.getJson<List<RouteDto>>(url).map { it.toDomain() }
     }
 
+    /** The newest day the feed has, up to [day] and within a couple of weeks of it; null when there's none. */
+    suspend fun newestDay(day: LocalDate): LocalDate? {
+        val url = base.toHttpUrl().newBuilder()
+            .addPathSegments("gtfs_routes/list")
+            .addQueryParameter("date_from", day.minusDays(14).toString())
+            .addQueryParameter("date_to", day.toString())
+            .addQueryParameter("order_by", "date desc")
+            .addQueryParameter("limit", "1")
+            .build()
+        return Http.getJson<List<RouteDto>>(url).firstOrNull()?.toDomain()?.date?.let(LocalDate::parse)
+    }
+
     /** All directions / alternatives of a line on the given day. */
     suspend fun lineVariants(operatorRef: Long, mkt: String, date: LocalDate): List<LineRoute> {
         val url = base.toHttpUrl().newBuilder()

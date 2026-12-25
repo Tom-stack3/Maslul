@@ -1,6 +1,9 @@
 package com.maslul.app
 
 import android.content.Intent
+import android.graphics.Color
+import androidx.activity.SystemBarStyle
+import com.maslul.app.ui.theme.isDark
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -101,6 +104,10 @@ import com.maslul.app.ui.nav.CurrentLocation
 import com.maslul.app.live.LauncherShortcuts
 import com.maslul.app.i18n.S
 
+/** Behind the navigation buttons on phones without gestures, as [enableEdgeToEdge] has them. */
+private val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+
 class MainActivity : ComponentActivity() {
     private val nav: AppNav by viewModels()
 
@@ -115,6 +122,14 @@ class MainActivity : ComponentActivity() {
             val language = data.settings.languageOrDefault()
             LaunchedEffect(simple) {
                 if (simple != (nav.tab == Tab.SIMPLE)) nav.selectTab(if (simple) Tab.SIMPLE else Tab.NAVIGATE)
+            }
+            // The clock and battery follow the app's theme, not the phone's: dark on dark can't be read.
+            val dark = data.settings.theme.isDark()
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                )
             }
             MaslulTheme(data.settings.theme) {
                 // Hebrew reads right to left, the whole app with it.

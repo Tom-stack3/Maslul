@@ -1,5 +1,12 @@
 package com.maslul.app
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.background
 import android.content.Intent
 import android.graphics.Color
 import androidx.activity.SystemBarStyle
@@ -183,6 +190,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppShell(nav: AppNav) {
     BackHandler(enabled = !nav.atRoot || (nav.tab != Tab.NAVIGATE && nav.tab != Tab.SIMPLE)) {
@@ -190,8 +198,14 @@ fun AppShell(nav: AppNav) {
     }
     val session by ActiveTrip.session.collectAsState()
 
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) {
+    val s = session
+    val tabs = nav.atRoot && nav.tab != Tab.SIMPLE
+    // Away while typing: there's little room over the keyboard.
+    val tripBar = s != null && nav.current !is RouteDetailModel && !WindowInsets.isImeVisible
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // The trip bar keeps clear of the system's bar itself, so the screen above it needn't.
+        Box(Modifier.weight(1f).then(if (tripBar && !tabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
             AnimatedContent(
                 targetState = nav.current,
                 transitionSpec = {
@@ -205,42 +219,40 @@ fun AppShell(nav: AppNav) {
                 // Gives every screen the theme's content colour (plain Text would default to black).
                 Surface(color = MaterialTheme.colorScheme.background) { ScreenHost(screen) }
             }
-
-            // Ongoing live trip, reachable from anywhere.
-            val s = session
-            androidx.compose.animation.AnimatedVisibility(
-                visible = s != null && nav.current !is RouteDetailModel,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
-            ) {
-                if (s != null) {
-                    Surface(
-                        onClick = {
-                            val legs = s.itinerary.legs
-                            val from = legs.first().from.let { Place(it.name.ifBlank { S.start }, it.lat, it.lon, kind = PlaceKind.PIN) }
-                            val to = legs.last().to.let { Place(s.destination, it.lat, it.lon, kind = PlaceKind.PIN) }
-                            nav.push(RouteDetailModel(nav, s.itinerary, from, to))
-                        },
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        shadowElevation = 8.dp,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(s.state?.title ?: S.liveDirections, style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(s.state?.text ?: s.destination, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f), maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis)
-                            }
+        }
+        // Ongoing live trip, reachable from anywhere: under the screen, not over its buttons.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = tripBar,
+            modifier = (if (tabs) Modifier else Modifier.navigationBarsPadding()).padding(12.dp),
+        ) {
+            if (s != null) {
+                Surface(
+                    onClick = {
+                        val legs = s.itinerary.legs
+                        val from = legs.first().from.let { Place(it.name.ifBlank { S.start }, it.lat, it.lon, kind = PlaceKind.PIN) }
+                        val to = legs.last().to.let { Place(s.destination, it.lat, it.lon, kind = PlaceKind.PIN) }
+                        nav.push(RouteDetailModel(nav, s.itinerary, from, to))
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Navigation, null, tint = MaterialTheme.colorScheme.onPrimary)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(s.state?.title ?: S.liveDirections, style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(s.state?.text ?: s.destination, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f), maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
         }
-        if (nav.atRoot && nav.tab != Tab.SIMPLE) {
+        if (tabs) {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                 NavigationBarItem(
                     selected = nav.tab == Tab.NAVIGATE,

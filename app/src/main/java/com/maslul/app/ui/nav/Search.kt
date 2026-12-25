@@ -1,5 +1,6 @@
 package com.maslul.app.ui.nav
 
+import kotlinx.coroutines.ensureActive
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -123,12 +124,15 @@ class SearchModel(
         job?.cancel()
         if (q.length < 2) { results = emptyList(); loading = false; return }
         job = scope.launch {
-            delay(280)
+            // Looking from the first letter on: "No results" is only for a search that's done.
             loading = true
             failed = false
+            delay(280)
             val near = location.last.value ?: runCatching { location.current() }.getOrNull()
-            runCatching { repo.searchPlaces(q, near) }
-                .onSuccess { results = it }
+            val found = runCatching { repo.searchPlaces(q, near) }
+            // Stopped for a newer search: that isn't a failure to show.
+            ensureActive()
+            found.onSuccess { results = it }
                 .onFailure { failed = true }
             loading = false
         }
@@ -141,6 +145,8 @@ class SearchModel(
         } else {
             to = p; toText = fieldText(p)
         }
+        job?.cancel()
+        loading = false
         results = emptyList()
         val f = from
         val t = to

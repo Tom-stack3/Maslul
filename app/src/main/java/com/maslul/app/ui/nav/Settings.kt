@@ -1,5 +1,6 @@
 package com.maslul.app.ui.nav
 
+import com.maslul.app.ui.components.SegmentedRow
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Size
@@ -68,7 +69,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -194,7 +194,7 @@ fun SettingsScreen(model: SettingsModel) {
 
             SectionHeader(S.language)
             val chosen = s.language
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("language")) {
+            SegmentedRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("language")) {
                 val choices = listOf<AppLanguage?>(null) + AppLanguage.entries
                 choices.forEachIndexed { i, l ->
                     SegmentedButton(
@@ -207,7 +207,7 @@ fun SettingsScreen(model: SettingsModel) {
             }
 
             SectionHeader(S.appearance)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            SegmentedRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 ThemeMode.entries.forEachIndexed { i, t ->
                     SegmentedButton(
                         selected = s.theme == t,

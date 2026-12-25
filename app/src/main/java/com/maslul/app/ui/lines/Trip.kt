@@ -193,6 +193,8 @@ private fun TripMap(
     val p = model.progress
     val scope = rememberCoroutineScope()
     val following = model.following && p != null
+    // The sheet says how fresh the position is; with it out of the way, or while following, a card on the map does.
+    val card = p?.takeIf { following || mapOnly }
     val user by userLocation(model.location)
     val controller = remember { MapController() }
     Box(Modifier.fillMaxSize()) {
@@ -210,7 +212,7 @@ private fun TripMap(
             fitPoints = remember(trip) { calls.map { it.point } },
             fitKey = "${trip.tripId}-$mapOnly",
             // Leave room for the live card at the top.
-            contentPadding = PaddingValues(top = if (following) 48.dp else 0.dp, bottom = if (mapOnly) 72.dp else peek),
+            contentPadding = PaddingValues(top = if (card != null) 48.dp else 0.dp, bottom = if (mapOnly) 72.dp else peek),
             focusVehicleId = VEHICLE_ID.takeIf { following },
             onUserPan = { model.following = false },
             compassModifier = Modifier.padding(top = 112.dp, end = 12.dp),
@@ -231,12 +233,12 @@ private fun TripMap(
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
             )
         }
-        if (following) {
+        if (card != null) {
             LiveLocationCard(
                 S.liveLocationOf(trip.lineLabel),
-                p!!.vehicle.recordedAt,
-                Modifier.padding(horizontal = 60.dp, vertical = 8.dp).align(Alignment.TopCenter),
-                onClose = { model.following = false },
+                card.vehicle.recordedAt,
+                Modifier.padding(horizontal = 60.dp, vertical = 8.dp).align(Alignment.TopCenter).testTag("live_card"),
+                onClose = if (following) ({ model.following = false }) else null,
             )
         }
     }

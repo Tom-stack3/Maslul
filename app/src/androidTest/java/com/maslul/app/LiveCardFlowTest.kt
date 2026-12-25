@@ -15,6 +15,7 @@ import com.maslul.app.data.Place
 import com.maslul.app.ui.AppNav
 import com.maslul.app.ui.components.Fmt
 import com.maslul.app.ui.lines.LineModel
+import com.maslul.app.ui.lines.TripModel
 import com.maslul.app.ui.lines.mapId
 import com.maslul.app.ui.nav.RouteDetailModel
 import com.maslul.app.ui.nav.RoutesModel
@@ -124,5 +125,32 @@ class LiveCardFlowTest {
             assertEquals(other.mapId, m.following)
             other.ride?.let { r -> rule.waitUntil(5_000) { card().contains(Fmt.time(r.departure)) } }
         }
+    }
+
+    @Test
+    fun aBusOnAnEnlargedMapSaysWhenItLastReported() {
+        rule.onNodeWithTag("tab_lines").performClick()
+        rule.onNodeWithTag("line_search").performTextInput("480")
+        rule.waitUntil(20_000) { rule.onAllNodes(hasText("480")).fetchSemanticsNodes().size >= 2 }
+        rule.onAllNodes(hasText("480"))[1].performClick()
+        rule.waitUntil(30_000) { nav().current is LineModel }
+        val line = nav().current as LineModel
+        assumeTrue("no bus reporting on the line now (night?)",
+            runCatching { rule.waitUntil(60_000) { line.vehicles.any { it.ride != null } } }.isSuccess)
+        rule.runOnUiThread { line.openRide(line.vehicles.firstNotNullOf { it.ride }) }
+        rule.waitUntil(30_000) { nav().current is TripModel }
+        val model = nav().current as TripModel
+        rule.waitUntil(30_000) { model.progress != null }
+
+        // With the stops in view the row over them says it; with the map on its own, a card does.
+        rule.waitForIdle()
+        assertEquals("", card())
+        rule.onNodeWithTag("trip_map_expand").performClick()
+        rule.waitUntil(10_000) { card().contains("Updated") }
+        assertFalse(model.following)
+        if (Shots.on) Thread.sleep(3_000)
+        Shots.take("live_card_enlarged")
+        rule.onNodeWithTag("trip_map_expand").performClick()
+        rule.waitUntil(10_000) { card() == "" }
     }
 }

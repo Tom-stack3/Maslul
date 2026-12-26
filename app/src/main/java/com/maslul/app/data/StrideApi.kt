@@ -59,12 +59,15 @@ class StrideApi(private val base: String = "https://open-bus-stride-api.hasadna.
         return lastRuns(Http.getJson<List<RouteDto>>(url).map { it.toDomain() })
     }
 
-    /** The two weeks up to [day], newest first: when there are too many rows, the oldest are left out. */
+    /**
+     * The two weeks up to [day], newest first. The limit fits all lines of nearly any town (one line has a
+     * row a day per direction); past it, the oldest rows are left out.
+     */
     private fun HttpUrl.Builder.lastWeeks(day: LocalDate) = this
         .addQueryParameter("date_from", day.minusDays(14).toString())
         .addQueryParameter("date_to", day.toString())
         .addQueryParameter("order_by", "date desc")
-        .addQueryParameter("limit", "1000")
+        .addQueryParameter("limit", "10000")
 
     /** All directions / alternatives of a line, each direction as of the last day it ran up to [day]. */
     suspend fun lineVariants(operatorRef: Long, mkt: String, day: LocalDate): List<LineRoute> {

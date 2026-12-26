@@ -20,6 +20,8 @@ data class LineDetail(
     val timeline: TripTimeline,
     /** Transitous stop id of the first stop, to look up trips departing from it. */
     val firstStopId: String? = null,
+    /** The day of [rides]: today, even when [route] last ran before it. */
+    val day: LocalDate = LocalDate.parse(route.date),
 )
 
 /** No driving route between the places of a [RideOffer]. */
@@ -746,6 +748,7 @@ class TransitRepository(
     suspend fun lineDetail(route: LineRoute): LineDetail {
         val date = LocalDate.parse(route.date)
         val today = LocalDate.now(IsraelZone)
+        val day = maxOf(date, today)
         val (stops, sameDay) = patternStops(route, date) ?: throw LineUnavailableException()
         val (strideRides, firstStopId) = coroutineScope {
             val first = async { transitStop(stops.first())?.stopId }
@@ -757,13 +760,13 @@ class TransitRepository(
             rides to first.await()
         }
         val rides = strideRides.ifEmpty {
-            runCatching { transitousRides(route, stops, firstStopId, maxOf(date, today)) }.getOrNull().orEmpty()
+            runCatching { transitousRides(route, stops, firstStopId, day) }.getOrNull().orEmpty()
         }
         // Prefer a daytime ride; any ride of the pattern shares the shape.
         val shape = rides.sortedBy { if (it.departure.atZone(IsraelZone).hour < 5) 1 else 0 }.take(2)
             .firstNotNullOfOrNull { r -> trip(rideTripId(route, stops, firstStopId, r))?.geometry?.takeIf { it.size >= 2 } }
             .orEmpty()
-        return LineDetail(route, stops, shape, rides, TripTimeline.fromLineStops(stops, shape), firstStopId)
+        return LineDetail(route, stops, shape, rides, TripTimeline.fromLineStops(stops, shape), firstStopId, day)
     }
 
     /** Transitous trip id of one of [detail]'s rides, e.g. to open it on the trip screen. */

@@ -492,7 +492,6 @@ private fun Timetable(model: LineModel, d: LineDetail, now: Instant) {
     val x = LocalExtra.current
     val liveRefs = model.vehicles.mapNotNull { it.ride?.journeyRef }.toSet()
     val byHour = d.rides.groupBy { it.departure.atZone(IsraelZone).hour }.toSortedMap()
-    val date = LocalDate.parse(d.route.date)
     // Open at the current hour (item 0 is the header).
     val currentHour = now.atZone(IsraelZone).hour
     val start = byHour.keys.indexOfFirst { it >= currentHour }.let { if (it < 0) 0 else it + 1 }
@@ -500,7 +499,7 @@ private fun Timetable(model: LineModel, d: LineDetail, now: Instant) {
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(16.dp)) {
         item {
             Text(
-                S.departuresFrom(d.stops.first().name) + " · " + Fmt.day(date),
+                S.departuresFrom(d.stops.first().name) + " · " + Fmt.day(d.day),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.padding(bottom = 12.dp),
             )

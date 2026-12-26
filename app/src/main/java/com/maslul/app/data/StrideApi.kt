@@ -66,17 +66,15 @@ class StrideApi(private val base: String = "https://open-bus-stride-api.hasadna.
         .addQueryParameter("order_by", "date desc")
         .addQueryParameter("limit", "1000")
 
-    /** All directions / alternatives of a line on the given day. */
-    suspend fun lineVariants(operatorRef: Long, mkt: String, date: LocalDate): List<LineRoute> {
+    /** All directions / alternatives of a line, each direction as of the last day it ran up to [day]. */
+    suspend fun lineVariants(operatorRef: Long, mkt: String, day: LocalDate): List<LineRoute> {
         val url = base.toHttpUrl().newBuilder()
             .addPathSegments("gtfs_routes/list")
-            .addQueryParameter("date_from", date.toString())
-            .addQueryParameter("date_to", date.toString())
+            .lastWeeks(day)
             .addQueryParameter("operator_refs", operatorRef.toString())
             .addQueryParameter("route_mkt", mkt)
-            .addQueryParameter("limit", "50")
             .build()
-        return Http.getJson<List<RouteDto>>(url).map { it.toDomain() }
+        return lastDirections(lastRuns(Http.getJson<List<RouteDto>>(url).map { it.toDomain() }))
     }
 
     suspend fun rides(gtfsRouteId: Long): List<RideDto> {
@@ -131,6 +129,14 @@ class StrideApi(private val base: String = "https://open-bus-stride-api.hasadna.
         /** Several days' [routes] → each route once, from the last day it ran. */
         fun lastRuns(routes: List<LineRoute>): List<LineRoute> =
             routes.sortedByDescending { it.date }.distinctBy { it.lineRef }
+
+        /**
+         * One line's [routes] → each direction's from the last day that direction ran: a weekend line can go
+         * out on Friday and back on Saturday, while a Friday-only alternative of a direction stays out once
+         * the direction has run since.
+         */
+        fun lastDirections(routes: List<LineRoute>): List<LineRoute> =
+            routes.groupBy { it.direction }.values.flatMap { rs -> rs.filter { it.date == rs.maxOf(LineRoute::date) } }
 
         /** Ride-stop rows (any order) → the ride's ordered stops with offsets from its first departure. */
         fun lineStops(rows: List<RideStopDto>): List<LineStop> {
@@ -210,15 +216,14 @@ class RideStopDto(
     @SerialName("gtfs_route__line_ref") val lineRef: Long? = null,
 )
 
-/**
- * Groups directions/alternatives into lines, each as of the last day it ran, and orders them sensibly:
- * a Friday-only alternative stays out of a line that has run since.
- */
+private val newestRoutesFirst = compareByDescending(LineRoute::date).thenBy { it.direction }
+    .thenBy { it.alternative != "#" && it.alternative != "0" }.thenBy { it.alternative }
+
+/** Groups directions/alternatives into lines, the one that ran last first, and orders the lines sensibly. */
 fun groupLines(routes: List<LineRoute>): List<Line> =
     routes.groupBy { "${it.operatorRef}|${it.mkt}" }
         .values
-        .map { rs -> rs.filter { it.date == rs.maxOf(LineRoute::date) } }
-        .map { rs -> Line(rs.sortedWith(compareBy({ it.direction }, { it.alternative != "#" && it.alternative != "0" }, { it.alternative }))) }
+        .map { rs -> Line(StrideApi.lastDirections(rs).sortedWith(newestRoutesFirst)) }
         .sortedWith(
             compareBy<Line>(
                 { it.main.shortName.filter(Char::isDigit).toIntOrNull() ?: Int.MAX_VALUE },

@@ -731,9 +731,8 @@ class TransitRepository(
     }
 
     suspend fun lineVariants(route: LineRoute): List<LineRoute> {
-        val date = LocalDate.parse(route.date)
-        return runCatching { stride.lineVariants(route.operatorRef, route.mkt, date) }.getOrDefault(listOf(route))
-            .ifEmpty { listOf(route) }
+        val found = runCatching { stride.lineVariants(route.operatorRef, route.mkt, LocalDate.now(IsraelZone)) }.getOrDefault(emptyList())
+        return (listOf(route) + found).distinctBy { it.lineRef }
             .sortedWith(compareBy({ it.direction }, { it.alternative }))
     }
 

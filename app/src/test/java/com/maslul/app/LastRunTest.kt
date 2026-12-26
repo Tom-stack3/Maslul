@@ -14,9 +14,9 @@ class LastRunTest {
     private val tuesday = "2026-03-10"
     private val wednesday = "2026-03-11"
 
-    private fun route(lineRef: Long, date: String, mkt: String = "$lineRef", alternative: String = "#") = LineRoute(
+    private fun route(lineRef: Long, date: String, mkt: String = "$lineRef", alternative: String = "#", direction: String = "1") = LineRoute(
         gtfsRouteId = 0, lineRef = lineRef, operatorRef = 1, shortName = mkt, longName = "", mkt = mkt,
-        direction = "1", alternative = alternative, agency = "", mode = TransitMode.BUS, date = date,
+        direction = direction, alternative = alternative, agency = "", mode = TransitMode.BUS, date = date,
     )
 
     @Test fun `a line comes from its newest day, whatever the order`() {
@@ -37,6 +37,16 @@ class LastRunTest {
     @Test fun `a line that has run since keeps its Friday alternative out`() {
         val lines = groupLines(listOf(route(1, wednesday, mkt = "10", alternative = "1"), route(2, friday, mkt = "10")))
         assertEquals(listOf(listOf(1L)), lines.map { l -> l.routes.map { it.lineRef } })
+    }
+
+    @Test fun `a line going out on Friday and back on Saturday has both directions, the last one first`() {
+        val lines = groupLines(listOf(route(1, friday, mkt = "10"), route(2, saturday, mkt = "10", direction = "2")))
+        assertEquals(listOf(listOf(2L, 1L)), lines.map { l -> l.routes.map { it.lineRef } })
+    }
+
+    @Test fun `directions of the same day keep their order`() {
+        val lines = groupLines(listOf(route(2, friday, mkt = "10", direction = "2"), route(3, friday, mkt = "10", alternative = "1"), route(1, friday, mkt = "10")))
+        assertEquals(listOf(listOf(1L, 3L, 2L)), lines.map { l -> l.routes.map { it.lineRef } })
     }
 
     @Test fun `nothing when no line matches`() {

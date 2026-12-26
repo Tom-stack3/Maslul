@@ -419,7 +419,7 @@ class TransitRepository(
         // Live vehicles the timetable didn't account for (e.g. on a highway): named from their line.
         val routes = if (loose.isEmpty()) emptyMap() else runCatching {
             val refs = loose.mapNotNull { it.lineRef.toLongOrNull() }.distinct()
-            newestFeed { stride.routesByLineRef(refs, it) }
+            stride.lastRoutesByLineRef(refs, LocalDate.now(IsraelZone))
         }.getOrDefault(emptyList()).associateBy { it.lineRef.toString() }
         val tracked = loose.mapNotNull { v -> routes[v.lineRef]?.let { OnBoard.tracked(it, v, here) } }
         OnBoard.rank(timetabled + tracked, now)
@@ -431,7 +431,7 @@ class TransitRepository(
      */
     suspend fun boardLine(here: GeoPoint, number: String): List<BoardCandidate> = coroutineScope {
         val snapshot = async { live.snapshot() }
-        val routes = newestFeed { stride.searchRoutes(number, it) }
+        val routes = stride.searchRoutes(number, LocalDate.now(IsraelZone))
             .filter { it.label == number }
         OnBoard.ofLine(here, routes, snapshot.await()?.byLine.orEmpty())
     }
@@ -464,7 +464,7 @@ class TransitRepository(
     private suspend fun vehicleTripId(v: Vehicle): String? {
         val ref = v.lineRef.toLongOrNull() ?: return null
         val day = v.originDeparture.atZone(IsraelZone).toLocalDate()
-        val route = newestFeed(day) { stride.routesByLineRef(listOf(ref), it) }.firstOrNull() ?: return null
+        val route = stride.lastRoutesByLineRef(listOf(ref), day).firstOrNull() ?: return null
         val stops = patternStops(route, LocalDate.parse(route.date))?.first ?: return null
         val ride = Ride(v.journeyRef.orEmpty(), v.originDeparture)
         // A terminus where boarding isn't allowed lists no departures: then the second stop.
@@ -694,9 +694,6 @@ class TransitRepository(
 
     // ---- Lines ----------------------------------------------------------------------
 
-    private suspend fun <T> newestFeed(day: LocalDate = LocalDate.now(IsraelZone), ask: suspend (LocalDate) -> List<T>): List<T> =
-        newestFeed(day, { runCatching { stride.newestDay(it) }.getOrNull() }, ask)
-
     /** Lines leaving from the stops nearest to [here], each at its closest stop. */
     suspend fun nearbyLines(here: GeoPoint, stops: List<Place>, now: Instant = Instant.now()): List<NearbyLine> = coroutineScope {
         stops.filter { it.stopId != null }.take(8)
@@ -721,14 +718,14 @@ class TransitRepository(
             .sortedWith(compareBy({ (it.distanceM / 100).toInt() }, { it.next.first() }))
     }
 
-    /** Resolves a GTFS route id (from a departure) to today's Stride line route. */
+    /** Resolves a GTFS route id (from a departure) to its Stride line route, as of the last day it ran. */
     suspend fun lineRoute(routeId: String?): LineRoute? {
         val ref = TripIds.lineRef(routeId)?.toLongOrNull() ?: return null
-        return newestFeed { stride.routesByLineRef(listOf(ref), it) }.firstOrNull()
+        return stride.lastRoutesByLineRef(listOf(ref), LocalDate.now(IsraelZone)).firstOrNull()
     }
 
     suspend fun searchLines(query: String, mode: TransitMode?): List<Line> {
-        var routes = newestFeed { stride.searchRoutes(query, it, mode) }
+        var routes = stride.searchRoutes(query, LocalDate.now(IsraelZone), mode)
         if (mode != null) routes = routes.filter { it.mode == mode }
         return groupLines(routes)
     }
@@ -740,11 +737,11 @@ class TransitRepository(
             .sortedWith(compareBy({ it.direction }, { it.alternative }))
     }
 
-    /** Refreshes a (possibly saved, older) route to today's gtfs route id. */
+    /** Refreshes a (possibly saved, older) route to its newest gtfs route id: today's when it runs today. */
     suspend fun currentRoute(route: LineRoute): LineRoute {
         val today = LocalDate.now(IsraelZone)
         if (route.date == today.toString()) return route
-        return runCatching { newestFeed(today) { stride.routesByLineRef(listOf(route.lineRef), it) }.firstOrNull() }.getOrNull() ?: route
+        return runCatching { stride.lastRoutesByLineRef(listOf(route.lineRef), today).firstOrNull() }.getOrNull() ?: route
     }
 
     suspend fun lineDetail(route: LineRoute): LineDetail {
@@ -951,16 +948,6 @@ class TransitRepository(
             val at = ride.departure.plusSeconds(offsetSec)
             return deps.firstOrNull { TripIds.parse(it.tripId)?.tripNumber == ride.tripNumber }?.tripId
                 ?: deps.firstOrNull { TripIds.lineRef(it.routeId) == lineRef.toString() && it.scheduled == at }?.tripId
-        }
-
-        /**
-         * What the line feed has for [day], else for the day before (a day's feed is loaded shortly after its
-         * midnight), else for its [newest] day: loading it sometimes falls behind by days.
-         */
-        suspend fun <T> newestFeed(day: LocalDate, newest: suspend (LocalDate) -> LocalDate?, ask: suspend (LocalDate) -> List<T>): List<T> {
-            val yesterday = day.minusDays(1)
-            return ask(day).ifEmpty { ask(yesterday) }
-                .ifEmpty { newest(day)?.takeIf { it.isBefore(yesterday) }?.let { ask(it) }.orEmpty() }
         }
 
         fun rideBucket(leg: Leg) =
